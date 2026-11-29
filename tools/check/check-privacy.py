@@ -81,6 +81,38 @@ def load_terms():
     return uniq
 
 
+def path_terms(rel, terms):
+    """路径里出现的真实课程名（2026-11-29 补：空 .gitkeep 只查内容会漏）。"""
+    low = rel.replace("\\", "/").casefold()
+    return [t for t in terms if t.casefold() in low]
+
+
+def selftest():
+    """先证明它会红：路径与内容各造一个坏例，再跑两个好例。"""
+    a, b = "CS" + "340", "线性" + "代数"      # 拼出来，免得这个判据自己把真名写进公开仓
+    terms = [a, b]
+    cases = [(a + "/01_讲义/.gitkeep", True),
+             ("DEMO/01_讲义/.gitkeep", False),
+             ("docs/资产/界面-更新卡.png", False)]
+    ok = True
+    for rel, want in cases:
+        got = bool(path_terms(rel, terms))
+        print(("  [绿] " if got == want else "  [红] ") + "路径 %r → 命中=%s（期望 %s）" % (rel, got, want))
+        ok = ok and got == want
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as fh:
+        fh.write("这是 %s 的讲义说明\n" % a)
+        tmp = fh.name
+    try:
+        hit = bool(scan(tmp, terms))
+        print(("  [绿] " if hit else "  [红] ") + "内容坏例（含真实课程名）→ 命中=%s" % hit)
+        ok = ok and hit
+    finally:
+        os.remove(tmp)
+    print("自测：%s" % ("全按预期（会红）" if ok else "有不符合预期的项"))
+    return 0 if ok else 1
+
+
 def git_files():
     out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True)
     if out.returncode != 0:
@@ -126,7 +158,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--all-files", action="store_true", help="查工作区全部文件（不看 .gitignore）")
     ap.add_argument("--paths", nargs="*", default=None, help="额外要查的目录（可给多个）")
+    ap.add_argument("--selftest", action="store_true", help="造坏自测：路径命中与内容命中各一例")
     args = ap.parse_args()
+    if args.selftest:
+        return selftest()
 
     terms = load_terms()
     if not terms:
@@ -154,6 +189,7 @@ def main():
             targets = [os.path.join(ROOT, p.replace("/", os.sep)) for p in rel]
 
     allowed = allow_prefixes(terms)
+    fixed = set(ALLOW_FIXED)
     bad = []
     checked = 0
     for p in targets:
@@ -161,11 +197,16 @@ def main():
             rp = os.path.relpath(p, ROOT).replace(os.sep, "/")
         except ValueError:  # 另一个盘符（--paths 指向仓外）
             rp = p.replace(os.sep, "/")
-        if any(rp == a or rp.startswith(a) for a in allowed):
-            continue
         if not os.path.isfile(p):
             continue
         checked += 1
+        # 2026-11-29：路径本身也要查。真实课程目录/01_讲义/.gitkeep 内容为空，只查内容会漏；
+        # 而 allow_prefixes 又把这门课的目录整个放行，于是公开树里带课程名也没红。
+        if rp not in fixed:
+            for t in path_terms(rp, terms):
+                bad.append((rp, 0, "路径:" + t))
+        if any(rp == a or rp.startswith(a) for a in allowed):
+            continue
         for line, term in scan(p, terms):
             bad.append((rp, line, term))
 

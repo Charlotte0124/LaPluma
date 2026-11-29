@@ -21,6 +21,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 EXCLUDE = {"feed/latest.json"}
 NEED = ("ui/server.py", "一键启动.ps1", "启动羽毛笔.cmd", "paths.py", "upgrade.py")
+COURSE_MARKERS = {"01_讲义", "_lessons", "00_原件", "06_笔记"}
+
+
+def private_course_dirs(names) -> list:
+    """包里除 DEMO 外的课程目录（2026-11-29：真实课程的空 .gitkeep 就是这么进了每个发布包）。"""
+    tops = set()
+    for n in names:
+        parts = n.replace("\\", "/").split("/")
+        if len(parts) >= 2 and parts[0] != "DEMO" and any(p in COURSE_MARKERS for p in parts[1:]):
+            tops.add(parts[0])
+    return sorted(tops)
+
+
+def selftest() -> int:
+    probe = "CS" + "340"      # 拼出来，免得这个判据自己把真名写进公开仓
+    bad = private_course_dirs(["DEMO/01_讲义/.gitkeep", probe + "/01_讲义/.gitkeep", "docs/x.png"])
+    good = private_course_dirs(["DEMO/01_讲义/.gitkeep", "docs/x.png", "ui/server.py"])
+    ok = bad == [probe] and good == []
+    print(("  [绿] " if ok else "  [红] ") + "非 DEMO 课程目录：坏例=%r 好例=%r" % (bad, good))
+    print("自测：%s" % ("全按预期（会红）" if ok else "不符合预期"))
+    return 0 if ok else 1
 
 
 def main(argv=None) -> int:
@@ -28,9 +49,15 @@ def main(argv=None) -> int:
         if hasattr(s, "reconfigure"):
             s.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="造文件夹版发布包")
-    ap.add_argument("--version", required=True)
+    ap.add_argument("--version", default="")
     ap.add_argument("--out", default="")
+    ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
+    if a.selftest:
+        return selftest()
+    if not a.version:
+        print("缺 --version", file=sys.stderr)
+        return 2
     ver = a.version.lstrip("vV")
     out = os.path.abspath(a.out or os.path.join(ROOT, "dist", "LaPluma-%s.zip" % ver))
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -65,6 +92,9 @@ def main(argv=None) -> int:
                 bad.append("混进用户数据 %s" % deny)
         if "feed/latest.json" in names:
             bad.append("feed/latest.json 应剔除（改清单不该改变发布包 sha256）")
+        extra = private_course_dirs(names)
+        if extra:
+            bad.append("包里有非 DEMO 课程目录：%s（解压后会出现在课程列表里）" % "、".join(extra))
         if bad:
             for b in bad:
                 print("[红] " + b, file=sys.stderr)
