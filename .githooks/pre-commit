@@ -50,6 +50,10 @@ if [ -n "$(echo $SHOTS | tr -d ' ')" ]; then
 fi
 echo "[hook] 规矩接线 check-rules-wired ..."
 python -X utf8 tools/check/check-rules-wired.py || { echo "[hook] 规矩与判据没对上：提交已拦下"; exit 1; }
+# 2026-11-30 用户：「W7/W9/W23 都是什么，有给人看的文档吗」——补了 docs开发判据总表.md，
+#   这里保证以后新增脚本/W 判据忘了登记时自己变红。
+echo "[hook] 判据总表 check-criteria-doc ..."
+python -X utf8 tools/check/check-criteria-doc.py || { echo "[hook] 判据总表漏了脚本/W 判据：提交已拦下"; exit 1; }
 echo "[hook] 主页版本与图 check-readme-fresh ..."
 python -X utf8 tools/check/check-readme-fresh.py || { echo "[hook] 主页版本或图比最新版旧：提交已拦下（先跑 tools/sync-readme.py）"; exit 1; }
 # 2026-11-26 用户：「我的课程当然可以留在我的软件里面 但是总是反复出现在公开的库
