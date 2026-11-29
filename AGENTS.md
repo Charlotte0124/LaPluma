@@ -70,6 +70,9 @@
 4. 环境要求写进 README：Python 3.12 + `pymupdf`。
 
 **怎么验证它被执行**：`python tools\check\check-distribution.py`（红 = 又出现 exe / 打包脚本、启动入口缺失、或启动器里混进非 ASCII 字节）。
+
+**文件夹版核心回归（2026-11-29）**：#55 旧目录迁移、#60 保存目录绝对路径不再依赖 `dist\LaPluma.exe`。
+`python tools\check\check-folder-core.py` 必须 **4/4**（`--self-test` 也要过）；不启动窗口，直接测 `upgrade.import_from` 与 `load_cfg`。
 ## 七、模型返回的 JSON 要容错地取（2026-11-21）
 
 **为什么有这条**：用户在「生成」页点开始生成，只拿到一句「[停] 补正文失败：JSONDecodeError('Expecting property name enclosed in double quotes: line 1 column 1126 (char 1125)')」——界面等于死路。旧实现取 JSON 是「第一个 `{` 到最后一个 `}`」一刀切：模型多吐一个对象、前面带一段示例、或者带尾逗号，就必错；输出被长度上限截断时也只会报这一句，看不出是截断。

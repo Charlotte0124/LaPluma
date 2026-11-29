@@ -3114,9 +3114,10 @@ def write_apply_bat(new_path: str, target: str, res_zip: str = "",
         'move /y "%NEW%" "%TGT%" >nul',
         'if errorlevel 1 (echo [apply] replace failed >> "%LOG%" & exit /b 3)',
         'echo [apply] %date% %time% replaced ok >> "%LOG%"',
-        'if not "%RES%"=="" if exist "%RES%" powershell -NoProfile -ExecutionPolicy Bypass '
-        '-Command "Expand-Archive -LiteralPath $env:RES -DestinationPath $env:APPDIR -Force" '
-        '>> "%LOG%" 2>&1',
+        # 2026-11-29：不用 Expand-Archive——powershell 可能落到 PowerShell 7.7，
+        #   它的 Archive 模块调 ExtractToDirectory 三参重载失败（MethodCountCouldNotFindBest）；
+        #   Windows 自带 bsdtar 支持 zip 和中文路径，且不依赖 PSModulePath。
+        'if not "%RES%"=="" if exist "%RES%" "%SystemRoot%\\System32\\tar.exe" -xf "%RES%" -C "%APPDIR%" >> "%LOG%" 2>&1',
     ]
     if relaunch:
         lines.append('start "" "%TGT%"')
