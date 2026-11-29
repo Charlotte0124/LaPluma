@@ -1498,6 +1498,10 @@ function toast(msg, label, fn){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(()=>t.classList.remove('on'), label?7000:2800);
 }
+// 2026-11-29：更新卡那段在下面的普通 <script> 里，模块作用域不外露；裸 toast 在那里会
+// 解析成 id="toast" 的 DOM 元素（DOM clobber），点「一天内不再提醒」只抛 TypeError。
+// 与 __plumaFitReadCard 同一类问题：把函数挂到 window 上给窗口层用。
+window.__plumaToast = toast;
 
 /* ---------- 启动 ---------- */
 async function boot(){
@@ -5310,7 +5314,7 @@ document.addEventListener('keydown', e => {
     box.hidden = false;
     document.getElementById('updSnooze').onclick = () => {
       try{ localStorage.setItem(SNOOZE, String(Date.now() + 24 * 3600 * 1000)); }catch(_){}
-      box.hidden = true; toast('一天内不再提示');
+      box.hidden = true; if(window.__plumaToast) window.__plumaToast('一天内不再提示');
     };
     document.getElementById('updX').onclick = () => { box.hidden = true; };
   }
