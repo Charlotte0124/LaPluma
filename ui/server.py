@@ -3401,6 +3401,11 @@ class _WinApi:
 
     def _relayout_locked(self, hwnd, ctypes, wt, u):
         try:
+            # 2026-11-29：最小化时 GetWindowRect 给的是 (-25600,-25600,159,27)，照它 +1px
+            #   再改回来会把窗口的「还原尺寸」写成 159×27（之后还原就是个小方块）。
+            #   最小化时什么都不做，交还窗口自己。
+            if u.IsIconic(wt.HWND(hwnd)):
+                return {"ok": False, "error": "窗口最小化时不重设尺寸"}
             u.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int,
                                        ctypes.c_int, ctypes.c_int, ctypes.c_uint]
             flags = 0x0002 | 0x0004 | 0x0010 | 0x0020   # NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED

@@ -256,7 +256,7 @@ def check(root):
         and 'id="btnSide"' not in idx and ".stab.mv{" not in idx          # 换边不再靠按钮
         and "el && el.parentElement !== box) box.appendChild(el)" in idx   # 面板跟着格子搬，不复制
         and ".side-col.left{grid-column:1;grid-row:1}" in idx             # 一侧 hidden 时讲义不被顶到第 1 列
-        and ".read-body[data-docks=\"none\"] .reader{grid-column:1}" in idx
+        and ".read-body[data-docks=\"none\"] .reader-split{grid-column:1}" in idx
         and ".side[hidden]{display:none}" in idx and "#sideChat[hidden]{display:none}" in idx
         and "col.classList.toggle('one', on.length === 1)" in idx         # 只有一格时占满整列
         and "SIDE_SPLIT[side]" in idx and "pluma.sideSplit" in idx        # 上下比例可拖、可记忆
@@ -376,6 +376,61 @@ def check(root):
         and "点顶部「显示侧栏」可以再打开" in idx
     ), "顶部按钮只负责显示（关掉的侧栏一并接回，不再当隐藏开关）；每侧一列右上角有 ×，只关掉这一侧、面板不删，选择记在 pluma.sideOff")
 
+    # ---- 2026-11-29 L44：阅读时并排对照原件（设计稿 32，用户点头） ----
+    add(24, "并排对照 · 分栏骨架", (
+        'id="readerSplit"' in idx
+        and 'id="origPane" hidden' in idx
+        and 'id="splitGrip"' in idx
+        and ".reader-split{grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) 5px var(--orig-w,0px);" in idx
+        and "const ORIG_W_MIN = 340, LEC_W_MIN = 320, MIN_SPLIT_W = 860;" in idx
+        and "let SPLIT_R = 0.58;" in idx
+        and "SPLIT_R = Math.max(0.3, Math.min(0.7, 1 - ow / drag.avail));" in idx
+        and "localStorage.setItem('pluma.splitN', String(SPLIT_R));" in idx
+    ), "左讲义 / 右原件在一行里；中间 5px 拖手，比例 30%–70%（双击回 58 : 42），记在 pluma.splitN；原件最小 340px、窗口中心窄于 860 不开")
+
+    add(25, "并排对照 · 两侧页码独立", (
+        'id="origPrev"' in idx and 'id="origPgVal"' in idx and 'id="origNext"' in idx
+        and "const OD = { doc:null, rel:'', name:'', page:1, zoom:0.9" in idx
+        and "$('#origNext').onclick = () => { if(OD.doc && OD.page < OD.doc.numPages){ OD.page++; renderOrig(); } };" in idx
+        and "$('#origPrev').onclick = () => { if(OD.doc && OD.page > 1){ OD.page--; renderOrig(); } };" in idx
+        and "OD.page = Math.min(Math.max(1, OD.page), doc.numPages);" in idx
+        and "RD.page = Math.min(Math.max(1, RD.page), RD.doc.numPages);" in idx
+    ), "讲义的 RD.page 与原件的 OD.page 各自记账：点右页头 ‹ › 只改 OD.page，点左页头只改 RD.page；两套页码各自夹在自己的页数内")
+
+    add(26, "并排对照 · 两侧缩放独立", (
+        'id="origZOut"' in idx and 'id="origZVal"' in idx and 'id="origZIn"' in idx
+        and "OD.zoom = Math.max(0.6, +(OD.zoom - 0.1).toFixed(2));" in idx
+        and "OD.zoom = Math.min(3, +(OD.zoom + 0.1).toFixed(2));" in idx
+        and "RD.zoom = Math.max(0.6, +(RD.zoom - 0.1).toFixed(2));" in idx
+        and "RD.zoom = Math.min(3, +(RD.zoom + 0.1).toFixed(2));" in idx
+        and "function relayoutPanes(delay){" in idx
+    ), "两边缩放各 60%–300%、步进 10%，各改各的；宽度变化（拖手/侧栏/开关对照）走 relayoutPanes 两边分别重画")
+
+    add(27, "并排对照 · 收起与空态", (
+        'id="btnOrig"' in idx and 'id="origClose"' in idx
+        and "async function toggleOrig(on){" in idx
+        and "localStorage.setItem('pluma.origOpen'" in idx
+        and "showOrigEmpty('只有导入的讲次才有原件；课程里没找到这一讲的源文件');" in idx
+        and 'id="origDrawerBtn"' in idx and "打开课程抽屉" in idx
+        and ".reader-split.solo{grid-template-columns:minmax(0,1fr)}" in idx
+    ), "顶栏「⇹ 对照原件」开关、右页头 × 收起；收起后右栏整条不占位（solo 单列）；没有原件时留在栏内给一句人话 +「打开课程抽屉」出口；开关状态记 pluma.origOpen")
+
+    add(28, "并排对照 · 出处只翻右侧", (
+        "async function citeIntoOrig(go, j){" in idx
+        and "if(await citeIntoOrig(go, j)) return;" in idx
+        and "if(!canSplit()) return false;" in idx
+        and "toast('打开原件 p.' + go" in idx
+        and "if(!e.target.closest('#pdftext')) return;" in idx
+        and "box.innerHTML = '<canvas id=\"origCanvas\"></canvas>';" in idx
+    ), "点讲义里的「课件 p.N」只把右侧原件翻到第 N 页（窗口太窄才退回打开原件）；原件侧只有 canvas、没有文字层，所以选中/右键/笔记都不会落在原件上")
+
+    add(29, "并排对照 · 浅色白底不反相", (
+        "function pageMean(ctx, w, h){" in idx
+        and "if(m.mean < 100){" in idx
+        and "if(!rdTheme()){" in idx
+        and "浅色主题下只反相本来就是深底的页（白底不变黑）" in idx
+    ), "浅色主题下先量这一页的平均亮度：只有 <100 的深底页才反相；白底原件保持白底（不然 32 号稿里右边那块会变成黑页）")
+
     return rows
 
 
@@ -447,6 +502,12 @@ def selftest():
             ("侧栏右上角的关闭按钮被拿掉", 23, IDX, 'data-close="left"', 'data-closeX="left"'),
             ("显示侧栏又变回隐藏开关", 23, IDX, "SIDE_HIDDEN = false;\n  SIDE_OFF.left = false; SIDE_OFF.right = false;", "SIDE_HIDDEN = !SIDE_HIDDEN;"),
             ("关掉的侧栏没有记账", 23, IDX, "localStorage.setItem('pluma.sideOff', JSON.stringify(SIDE_OFF))", "localStorage.setItem('pluma.sideOffX', JSON.stringify(SIDE_OFF))"),
+            ("分栏骨架被拿掉", 24, IDX, 'id="readerSplit"', 'id="readerSplitX"'),
+            ("原件页码被改名", 25, IDX, 'id="origPgVal"', 'id="origPgValX"'),
+            ("原件缩放被改名", 26, IDX, 'id="origZOut"', 'id="origZOutX"'),
+            ("对照开关被拿掉", 27, IDX, 'id="btnOrig"', 'id="btnOrigX"'),
+            ("出处不再走右栏", 28, IDX, "if(await citeIntoOrig(go, j)) return;", "if(false) return;"),
+            ("白底页也反相", 29, IDX, "if(m.mean < 100){", "if(true){"),
         ]
         all_ok = True
         for label, no, rel, old, new in defects:

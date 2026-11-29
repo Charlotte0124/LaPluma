@@ -419,13 +419,12 @@ body.read-mode footer{display:none}
 .read-body{display:grid;grid-template-columns:var(--w-left,0px) minmax(0,1fr) var(--w-right,0px);
   align-items:stretch;position:relative;flex:1;min-height:0}
 .read-body[data-docks="none"]{grid-template-columns:minmax(0,1fr)}
-.read-body[data-docks="none"] .reader{grid-column:1}
+.read-body[data-docks="none"] .reader-split{grid-column:1}
 /* 2026-11-25 用户第三条：一侧分上下两格（左上/左下/右上/右下），中间讲义跨两行。
    一格里有多个面板就仍按页签叠；没有面板的格子整个收起（列宽收到 0）。 */
 .side-col{display:grid;grid-template-rows:1fr 1fr;min-height:0;min-width:0;position:relative;background:var(--card)}
 /* 显式定列：某一侧整个 hidden 时，自动排布会把讲义顶到第 1 列（实测 reader 只剩 36px） */
 .side-col.left{grid-column:1;grid-row:1}
-.reader{grid-column:2;grid-row:1}
 .side-col.right{grid-column:3;grid-row:1}
 .side-col[hidden]{display:none}
 .side-col.one>.side{grid-row:1/3}
@@ -495,6 +494,41 @@ body.col-resizing{cursor:ew-resize;user-select:none}
 #readerBox.panning{cursor:grabbing}
 .reader{background:var(--reader-bg);padding:18px;min-height:0;min-width:0;height:100%;display:flex;justify-content:center;
    align-items:flex-start;overflow:auto;max-height:none}
+/* 2026-11-29 L44：阅读时并排对照原件（左讲义 / 右原件）。
+   中间 5px 竖条是拖手，右栏宽度由 --orig-w 决定（JS 按比例算）；收起时整条不占位。 */
+.reader-split{grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) 5px var(--orig-w,0px);
+  grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
+.reader-split > .reader{grid-column:1;grid-row:2}
+.reader-split.solo{grid-template-columns:minmax(0,1fr)}
+.reader-split.solo .split-grip,.reader-split.solo .origpane{display:none}
+.pane-hd{display:flex;align-items:center;gap:7px;height:34px;padding:0 9px;background:var(--card);
+  border-bottom:1px solid var(--line2);min-width:0;font-size:11.5px}
+.lec-hd{grid-column:1;grid-row:1}
+.pchip{font-size:10px;font-weight:600;letter-spacing:.05em;border-radius:5px;padding:1px 6px;flex:none}
+.pchip.lec{background:var(--ink);color:var(--bg)}
+.pchip.orig{background:transparent;color:#b07d1f;border:1px solid rgba(176,125,31,.5)}
+.pname{color:var(--sub);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pctl{margin-left:auto;display:flex;gap:5px;align-items:center;flex:none}
+.pctl .seg{border-radius:7px}
+.pctl .seg button{padding:1px 7px;font-size:11px}
+.pctl .seg .val{min-width:44px;padding:1px 5px;font-size:10.5px}
+.pclose{width:20px;height:20px;padding:0;border:1px solid var(--line);border-radius:6px;background:transparent;
+  color:var(--faint);font-size:12px;line-height:1;display:grid;place-items:center}
+.pclose:hover{color:var(--ink);border-color:var(--faint)}
+.split-grip{grid-column:2;grid-row:1/3;position:relative;background:#242422;cursor:ew-resize;touch-action:none;z-index:4}
+.split-grip::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:52px;margin:-26px 0 0 -4.5px;
+  border-radius:6px;background:#3a3a36;border:1px solid #4a4a45}
+.split-grip::before{content:"⇔";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;
+  font-size:9px;color:#8b887f;line-height:1}
+.split-grip:hover{background:#2e2e2b}
+.origpane{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;min-width:0;min-height:0;
+  border-left:1px solid var(--line2);background:var(--reader-bg)}
+.origpane[hidden]{display:none}
+.orig-body{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;justify-content:center;align-items:flex-start;position:relative}
+#origCanvas{background:#fff;box-shadow:var(--sheet-shadow);border-radius:2px;display:block}
+.orig-msg{padding:26px 12px;color:var(--faint);font-size:12.5px;line-height:1.9;text-align:center;width:100%}
+.orig-msg b{display:block;color:var(--sub);font-size:13px;margin-bottom:4px}
+.orig-msg .btn{margin-top:10px}
 /* 2026-11-22：WebView2 的合成表面偶尔没跟上窗口尺寸，会露出一块没画的区域。
    把 html/body 铺成界面底色，至少不会是一块纯黑。 */
 html,body{background:var(--bg)}
@@ -1142,8 +1176,7 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
           <div class="p" id="rSub">从课程抽屉中选择一份讲义</div>
         </div>
         <div class="read-ctl">
-          <div class="seg"><button id="pgPrev">‹</button><span class="val" id="pgVal">— / —</span><button id="pgNext">›</button></div>
-          <div class="seg"><button id="zOut">−</button><span class="val" id="zVal">100%</span><button id="zIn">＋</button></div>
+          <button class="tbtn" id="btnOrig" title="在右侧并排打开这一讲的原件">⇹ 对照原件</button>
           <button class="tbtn" id="btnNotes" title="显示侧栏（关掉的侧栏会接回来）">▤ <span id="notesLabel">显示侧栏</span></button>
           <button class="tbtn" id="btnTrans" title="翻译这一页（会调用模型）">译</button>
           <button class="tbtn" id="btnFs"><span id="fsIcon">⤢</span><span id="fsLabel">全屏</span></button>
@@ -1171,7 +1204,31 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
           <div class="side-grip" data-side="left" title="拖宽左侧栏（260–560）"></div>
           <div class="side-split" data-side="left" title="拖高上下两块"></div>
         </div>
-        <div class="reader" id="readerBox"><div id="pdfwrap"><canvas id="pdfcanvas"></canvas><div id="pdfhl"></div><div id="pdftext"></div></div></div>
+        <!-- 2026-11-29 L44：左讲义 / 右原件；两个页头各有自己的页码与缩放 -->
+        <div class="reader-split" id="readerSplit">
+          <div class="pane-hd lec-hd">
+            <span class="pchip lec">讲义</span>
+            <span class="pname" id="lecName">—</span>
+            <div class="pctl">
+              <div class="seg"><button id="pgPrev">‹</button><span class="val" id="pgVal">— / —</span><button id="pgNext">›</button></div>
+              <div class="seg"><button id="zOut">−</button><span class="val" id="zVal">100%</span><button id="zIn">＋</button></div>
+            </div>
+          </div>
+          <div class="reader" id="readerBox"><div id="pdfwrap"><canvas id="pdfcanvas"></canvas><div id="pdfhl"></div><div id="pdftext"></div></div></div>
+          <div class="split-grip" id="splitGrip" title="拖动改分栏（双击回到 58 : 42）" hidden></div>
+          <div class="origpane" id="origPane" hidden>
+            <div class="pane-hd orig-hd">
+              <span class="pchip orig">原件</span>
+              <span class="pname" id="origName">—</span>
+              <div class="pctl">
+                <div class="seg"><button id="origPrev">‹</button><span class="val" id="origPgVal">— / —</span><button id="origNext">›</button></div>
+                <div class="seg"><button id="origZOut">−</button><span class="val" id="origZVal">90%</span><button id="origZIn">＋</button></div>
+              </div>
+              <button class="pclose" id="origClose" title="收起原件（顶栏「对照原件」可以再打开）">×</button>
+            </div>
+            <div class="orig-body" id="origBox"></div>
+          </div>
+        </div>
         <div class="side-col right" data-side="right">
           <button class="side-close" data-close="right" title="关掉右侧栏（顶部「显示侧栏」可以再打开）">×</button>
           <div class="side dock" data-slot="rt">
@@ -1417,6 +1474,15 @@ let B = {}, MODE='local', FORM='single', LANG='zh', TAB='all', Q=[], MODEL='deep
 let CHAT = { code:null, title:'', lessons:[], files:[], messages:[], updated:'', lens:new Set(), sel:new Set() };
 let DRAGGED = null;
 const RD = { doc:null, rel:'', name:'', code:null, page:1, zoom:1, notes:[], busy:false };
+/* 2026-11-29 L44：右侧「原件」对照面板自己的状态（页码、缩放与讲义完全分开）。
+   比例与收起状态记在 localStorage；页码不记，换讲次回第 1 页。 */
+const OD = { doc:null, rel:'', name:'', page:1, zoom:0.9, busy:false, same:false, loading:false };
+let SPLIT_R = 0.58;
+let ORIG_OPEN = false;
+try{ const n = Number(localStorage.getItem('pluma.splitN')); if(n >= 0.3 && n <= 0.7) SPLIT_R = n; }catch(_){ }
+try{ ORIG_OPEN = localStorage.getItem('pluma.origOpen') === '1'; }catch(_){ }
+try{ const z = Number(localStorage.getItem('pluma.origZoom')); if(z >= 0.6 && z <= 3) OD.zoom = z; }catch(_){ }
+const ORIG_W_MIN = 340, LEC_W_MIN = 320, MIN_SPLIT_W = 860;
 const rdTheme = () => document.documentElement.dataset.theme === 'dark';
 const DBG = new URLSearchParams(location.search).has('dbg');
 
@@ -1450,6 +1516,7 @@ function applyTheme(t){
   ['themeLabel','themeLabel2'].forEach(id=>{ const e=document.getElementById(id); if(e) e.textContent=label; });
   ['themeIcon','themeIcon2'].forEach(id=>{ const e=document.getElementById(id); if(e) e.textContent=icon; });
   if(RD.doc) renderPdf();
+  if(OD.doc && ORIG_OPEN && !OD.same) renderOrig();
 }
 $('#btnTheme').onclick = () => applyTheme(rdTheme() ? 'light' : 'dark');
 $('#btnTheme2').onclick = $('#btnTheme').onclick;
@@ -2819,6 +2886,13 @@ async function openReader(rel, name, code, goPage){
   RD.page = goPage || 1; RD.zoom = 1;
   $('#rTitle').textContent = RD.name;
   $('#rSub').textContent = rel;
+  // L44：右栏跟着换讲次。当前这份本身就是原件时，不允许「和自己对照」。
+  const cc0 = courseOfCode(RD.code);
+  OD.same = !!(cc0 && (cc0.originals || []).some(x => x.rel === RD.rel || x.name === RD.name));
+  clearOrig();
+  const ln = document.getElementById('lecName');
+  if(ln){ ln.textContent = RD.name; ln.title = rel; }
+  applySplit();
   showPage('read');
   if($('#recentPage')) $('#recentPage').hidden = true;
   if($('#readCard')) $('#readCard').hidden = false;
@@ -2838,8 +2912,11 @@ async function openReader(rel, name, code, goPage){
     $('#readerBox').innerHTML = '<div id="pdfwrap"><canvas id="pdfcanvas"></canvas><div id="pdfhl"></div><div id="pdftext"></div></div>';
     RD.page = Math.min(Math.max(1, RD.page), RD.doc.numPages);
     await renderPdf();
+    if(ORIG_OPEN && !OD.same) syncOrigForLesson().catch(() => { });
+    else applySplit();
   }catch(e){
     $('#readerBox').innerHTML = '<div class="pdfmsg">打不开这份 PDF：' + esc(String(e)) + '<br>（缺 pdf.js 时放到 tools\\print\\pdfjs）</div>';
+    applySplit();
   }
 }
 /* 深色反相：整页反相后再把「位图区域」恢复原色 —— 满足「PDF 换深色，但图片不反相」 */
@@ -2936,6 +3013,16 @@ window.addEventListener('pluma:relayout', () => {
   lastRenderW = w;
   renderPdf();
 });
+/* 原件侧同理：窗口/侧栏/全屏变了宽度就重画（页码与缩放保持） */
+let lastOrigW = 0;
+window.addEventListener('pluma:relayout', () => {
+  if(!OD.doc || OD.busy || !ORIG_OPEN || OD.same) return;
+  const box = document.getElementById('origBox');
+  const w = box ? Math.round(box.clientWidth) : 0;
+  if(!w || Math.abs(w - lastOrigW) <= 2) return;
+  lastOrigW = w;
+  renderOrig();
+});
 async function renderPdf(){
   if(!RD.doc || RD.busy) return;
   RD.busy = true;
@@ -2948,7 +3035,9 @@ async function renderPdf(){
     const fit = Math.min(1.45, Math.max(0.5, maxW / base.width)) * RD.zoom;
     const vp = page.getViewport({scale: fit});
     const canvas = $('#pdfcanvas');
-    const Q2 = 2;                                     // 渲染 2 倍再缩回，字口清晰
+    if(!canvas) return;             // 换讲义/重开阅读时 #readerBox 会先换成「正在打开…」，这时不画
+    // 放大到 160% 以上就按 1 倍备货：300% 时页面已经够大，再 2 倍会白吃一块大画布
+    const Q2 = RD.zoom > 1.6 ? 1 : 2;                 // 渲染 2 倍再缩回，字口清晰
     // 2026-11-17 用户：「深色环境阅读切页会闪一下白光」。
     // 原因：可见 canvas 上「先铺白 → 再渲染」，中间那一下是白底，深色下就成了白闪。
     // 现在整页（含反相）先在离屏 canvas 上画完，再一次性贴到可见 canvas——中间态不上屏。
@@ -3022,10 +3111,282 @@ async function renderPdf(){
   }
   RD.busy = false;
 }
+/* ================= 2026-11-29 L44：右侧原件对照 =================
+   设计稿 docs\预览\32-阅读并排对照.png（用户 2026-11-29 点头）。
+   契约：
+     · 左讲义 / 右原件，中间拖手改比例（30%–70%，双击回 58 : 42）；
+     · 两侧页码与缩放各一套，互不串；滚轮/方向键只作用最后碰过的那一侧；
+     · 收起后右栏整条不占位，比例记在 pluma.splitN，收起状态记在 pluma.origOpen；
+     · 只列/只显示「这一讲自己的原件」（/api/orig-of → source_of），没有就给人话；
+     · 原件只读：不接笔记、翻译、选中菜单；浅色主题下只反相本来就是深底的页（白底不变黑）。 */
+function splitBox(){ return document.getElementById('readerSplit'); }
+function canSplit(){
+  const body = document.querySelector('.read-body');
+  return !!body && body.clientWidth >= MIN_SPLIT_W;
+}
+function splitAvail(){
+  const b = splitBox();
+  return b ? Math.max(0, b.clientWidth - 5) : 0;
+}
+function origWidth(){
+  const avail = splitAvail();
+  if(!avail) return 0;
+  // 先保讲义最少 320px，再尽量把原件留在 340px；实在放不下才一起缩
+  const maxO = Math.max(200, avail - LEC_W_MIN);
+  const minO = Math.min(ORIG_W_MIN, maxO);
+  return Math.max(minO, Math.min(Math.round(avail * (1 - SPLIT_R)), maxO));
+}
+function applySplit(){
+  const box = splitBox(), pane = document.getElementById('origPane'), grip = document.getElementById('splitGrip');
+  if(!box || !pane || !grip) return false;
+  const on = !!ORIG_OPEN && !OD.same;
+  box.classList.toggle('solo', !on);
+  pane.hidden = !on;
+  grip.hidden = !on;
+  const btn = document.getElementById('btnOrig');
+  if(btn){
+    btn.classList.toggle('on', on);
+    btn.disabled = !!OD.same;
+    btn.title = OD.same ? '这一份就是原件，不能和它自己对照' : '在右侧并排打开这一讲的原件';
+  }
+  if(on) box.style.setProperty('--orig-w', origWidth() + 'px');
+  else box.style.removeProperty('--orig-w');
+  return on;
+}
+/* 分栏宽度一变（开/收/拖/窗口改尺寸），两边的 PDF 都要按新宽度重画一次。
+   拖的过程中不重画，松手后才走这里；60–180ms 的防抖避免连发。 */
+let paneRzT = 0;
+function relayoutPanes(delay){
+  clearTimeout(paneRzT);
+  paneRzT = setTimeout(() => {
+    if(RD.doc) renderPdf();
+    if(OD.doc && ORIG_OPEN && !OD.same) renderOrig();
+  }, delay == null ? 80 : delay);
+}
+function saveSplit(){
+  try{
+    localStorage.setItem('pluma.splitN', String(SPLIT_R));
+    localStorage.setItem('pluma.origOpen', ORIG_OPEN ? '1' : '0');
+    localStorage.setItem('pluma.origZoom', String(OD.zoom));
+  }catch(_){ }
+}
+function clearOrig(){
+  OD.doc = null; OD.rel = ''; OD.name = ''; OD.page = 1; OD.busy = false; OD.loading = false;
+  const n = document.getElementById('origName'); if(n){ n.textContent = '—'; n.title = ''; }
+  const pg = document.getElementById('origPgVal'); if(pg) pg.textContent = '— / —';
+  const zv = document.getElementById('origZVal'); if(zv) zv.textContent = Math.round(OD.zoom * 100) + '%';
+  const box = document.getElementById('origBox'); if(box) box.innerHTML = '';
+}
+function showOrigEmpty(detail){
+  OD.doc = null; OD.rel = ''; OD.name = '';
+  const n = document.getElementById('origName'); if(n){ n.textContent = '—'; n.title = ''; }
+  const pg = document.getElementById('origPgVal'); if(pg) pg.textContent = '— / —';
+  const box = document.getElementById('origBox'); if(!box) return;
+  box.innerHTML = '<div class="orig-msg"><b>这一讲没有原件</b>' + esc(detail || '只有导入的讲次才有原件') +
+    '<br><button class="btn ghost" id="origDrawerBtn">打开课程抽屉</button></div>';
+  const b = document.getElementById('origDrawerBtn');
+  if(b) b.onclick = () => { const c = courseOfCode(RD.code); if(c) openDrawer(c); };
+}
+function showOrigError(detail, retry){
+  const box = document.getElementById('origBox'); if(!box) return;
+  box.innerHTML = '<div class="orig-msg"><b>原件打不开</b>' + esc(String(detail || '')) +
+    '<br><button class="btn ghost" id="origRetry">重试</button></div>';
+  const b = document.getElementById('origRetry');
+  if(b) b.onclick = () => { if(retry) retry(); };
+}
+/* 页面平均亮度：浅色主题下只把「本来是深底」的页反相。
+   抽样看均值，白底页约 230+、深底讲义约 10–40；阈值取 100，白底原件不会被反成黑页。 */
+function pageMean(ctx, w, h){
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  let s = 0, n = 0;
+  const stride = Math.max(1, Math.floor((w * h) / 120000)) * 4;
+  for(let i = 0; i < d.length; i += stride){ s += d[i] * 0.299 + d[i+1] * 0.587 + d[i+2] * 0.114; n++; }
+  return { mean: n ? s / n : 255, img };
+}
+async function renderOrig(){
+  if(!OD.doc || OD.busy || !ORIG_OPEN) return;
+  OD.busy = true;
+  try{
+    const page = await OD.doc.getPage(OD.page);
+    const box = document.getElementById('origBox');
+    if(!box) return;
+    const base = page.getViewport({scale:1});
+    const maxW = Math.max(200, (box.clientWidth || 420) - 24);
+    const fit = Math.min(1.45, Math.max(0.35, maxW / base.width)) * OD.zoom;
+    const vp = page.getViewport({scale: fit});
+    let canvas = document.getElementById('origCanvas');
+    if(!canvas){ box.innerHTML = '<canvas id="origCanvas"></canvas>'; canvas = document.getElementById('origCanvas'); }
+    if(!canvas) return;
+    const Q2 = OD.zoom > 1.6 ? 1 : 2;
+    const off = document.createElement('canvas');
+    off.width = Math.round(vp.width * Q2);
+    off.height = Math.round(vp.height * Q2);
+    canvas.style.width = Math.round(vp.width) + 'px';
+    canvas.style.height = Math.round(vp.height) + 'px';
+    const ctx = off.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, off.width, off.height);
+    const zoomVp = page.getViewport({scale: fit * Q2});
+    await page.render({ canvasContext: ctx, viewport: zoomVp }).promise;
+    // 浅色主题：只反相深底页；深色主题照旧原样显示（原件是白底就仍是白底）。
+    if(!rdTheme()){
+      const m = pageMean(ctx, off.width, off.height);
+      if(m.mean < 100){
+        const boxes = await imageBoxes(page, zoomVp, await loadPdfjs());
+        const img = m.img, d = img.data, orig = new Uint8ClampedArray(d);
+        for(let i = 0; i < d.length; i += 4){ d[i] = 255 - d[i]; d[i+1] = 255 - d[i+1]; d[i+2] = 255 - d[i+2]; }
+        for(const [x0,y0,x1,y1] of boxes){
+          const ax = Math.max(0, Math.floor(x0) - 1), ay = Math.max(0, Math.floor(y0) - 1);
+          const bx = Math.min(off.width, Math.ceil(x1) + 1), by = Math.min(off.height, Math.ceil(y1) + 1);
+          if(bx <= ax || by <= ay) continue;
+          for(let y = ay; y < by; y++){
+            const o = (y * off.width + ax) * 4, len = (bx - ax) * 4;
+            if(o >= 0 && o + len <= d.length) d.set(orig.subarray(o, o + len), o);
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+    }
+    if(canvas.width !== off.width || canvas.height !== off.height){
+      canvas.width = off.width; canvas.height = off.height;
+    }
+    canvas.getContext('2d').drawImage(off, 0, 0);
+    const pg = document.getElementById('origPgVal');
+    if(pg) pg.textContent = OD.page + ' / ' + OD.doc.numPages;
+    const zv = document.getElementById('origZVal');
+    if(zv) zv.textContent = Math.round(OD.zoom * 100) + '%';
+  }catch(e){
+    showOrigError(String(e), () => loadOrig(OD.rel, OD.name, OD.page));
+  }finally{
+    OD.busy = false;
+  }
+}
+let ORIG_SEQ = 0;
+async function loadOrig(rel, name, page, seq){
+  const my = seq == null ? ++ORIG_SEQ : seq;
+  OD.doc = null; OD.rel = rel; OD.name = name || String(rel || '').split('/').pop();
+  OD.page = Math.max(1, page || 1);
+  const n = document.getElementById('origName');
+  if(n){ n.textContent = OD.name || '—'; n.title = rel || ''; }
+  const box = document.getElementById('origBox');
+  if(box) box.innerHTML = '<div class="orig-msg">正在打开原件…</div>';
+  applySplit();
+  try{
+    const lib = await loadPdfjs();
+    const doc = await lib.getDocument({ url: '/api/pdf?p=' + encodeURIComponent(rel) }).promise;
+    if(my !== ORIG_SEQ) return;
+    OD.doc = doc;
+    OD.page = Math.min(Math.max(1, OD.page), doc.numPages);
+    if(box) box.innerHTML = '<canvas id="origCanvas"></canvas>';
+    if(ORIG_OPEN) await renderOrig();
+  }catch(e){
+    if(my === ORIG_SEQ) showOrigError(String(e), () => loadOrig(rel, name, page));
+  }
+}
+async function syncOrigForLesson(){
+  if(!RD.doc || !ORIG_OPEN) return;
+  const code = RD.code || 'DEMO';
+  const c = courseOfCode(code);
+  const isOrig = !!(c && (c.originals || []).some(x => x.rel === RD.rel));
+  OD.same = isOrig;
+  if(isOrig){ clearOrig(); applySplit(); return; }
+  const seq = ++ORIG_SEQ;
+  OD.loading = true;
+  try{
+    const j = await (await fetch('/api/orig-of?code=' + encodeURIComponent(code)
+      + '&doc=' + encodeURIComponent(RD.rel))).json();
+    if(seq !== ORIG_SEQ) return;
+    if(!j.ok){
+      console.warn('[orig]', j.error);
+      showOrigEmpty('只有导入的讲次才有原件；课程里没找到这一讲的源文件');
+      return;
+    }
+    if(j.same){ OD.same = true; clearOrig(); applySplit(); return; }
+    if(OD.rel === j.rel && OD.doc){ applySplit(); await renderOrig(); return; }
+    await loadOrig(j.rel, j.name, 1, seq);
+  }catch(e){
+    if(seq === ORIG_SEQ) showOrigError(String(e), () => syncOrigForLesson());
+  }finally{
+    OD.loading = false;
+  }
+}
+async function toggleOrig(on){
+  on = !!on;
+  if(on && OD.same){ toast('这一份就是原件，不能和它自己对照'); return; }
+  if(on && !canSplit()){ toast('窗口太窄：先拉宽窗口或收起侧栏，再打开对照'); return; }
+  ORIG_OPEN = on;
+  saveSplit();
+  applySplit();
+  relayoutPanes(60);
+  if(!on) return;
+  if(OD.doc){ await renderOrig(); return; }
+  await syncOrigForLesson();
+}
+/* 点出处时：右栏开着就只翻右栏；没开就先开右栏再翻（窗口太窄则返回 false，走旧路径）。 */
+async function citeIntoOrig(go, j){
+  if(!canSplit()) return false;
+  if(!ORIG_OPEN){ ORIG_OPEN = true; saveSplit(); }
+  applySplit();
+  relayoutPanes(60);
+  if(OD.rel === j.rel && OD.doc){
+    OD.page = Math.min(Math.max(1, go), OD.doc.numPages);
+    await renderOrig();
+  }else{
+    await loadOrig(j.rel, j.name, go);
+  }
+  toast('打开原件 p.' + go + '（' + (j.name || '原件') + '）· 已在右侧对照');
+  return true;
+}
+/* 分栏拖手：拖动实时改宽度，松手才重画（拖的过程中不重画 PDF，避免每帧一次渲染） */
+(function initSplitGrip(){
+  const g = document.getElementById('splitGrip');
+  if(!g) return;
+  let drag = null;
+  g.addEventListener('pointerdown', e => {
+    if(e.button !== 0 || !ORIG_OPEN || OD.same) return;
+    const box = splitBox(); if(!box) return;
+    drag = { x: e.clientX, avail: Math.max(1, box.clientWidth - 5), ow: origWidth() };
+    document.body.classList.add('col-resizing');
+    try{ g.setPointerCapture(e.pointerId); }catch(_){ }
+    e.preventDefault();
+  });
+  g.addEventListener('pointermove', e => {
+    if(!drag) return;
+    const box = splitBox(); if(!box) return;
+    const maxO = Math.max(200, drag.avail - LEC_W_MIN);
+    const minO = Math.min(ORIG_W_MIN, maxO);
+    const ow = Math.max(minO, Math.min(maxO, drag.ow - (e.clientX - drag.x)));
+    SPLIT_R = Math.max(0.3, Math.min(0.7, 1 - ow / drag.avail));
+    box.style.setProperty('--orig-w', Math.round(ow) + 'px');
+  });
+  const end = () => {
+    if(!drag) return;
+    drag = null;
+    document.body.classList.remove('col-resizing');
+    saveSplit();
+    applySplit();
+    relayoutPanes(0);
+  };
+  g.addEventListener('pointerup', end);
+  g.addEventListener('pointercancel', end);
+  g.addEventListener('dblclick', () => {
+    SPLIT_R = 0.58;
+    saveSplit();
+    applySplit();
+    relayoutPanes(0);
+  });
+})();
 $('#pgPrev').onclick = () => { if(RD.doc && RD.page>1){ RD.page--; renderPdf(); } };
 $('#pgNext').onclick = () => { if(RD.doc && RD.page<RD.doc.numPages){ RD.page++; renderPdf(); } };
-$('#zOut').onclick = () => { RD.zoom = Math.max(0.7, RD.zoom-0.1); renderPdf(); };
-$('#zIn').onclick = () => { RD.zoom = Math.min(1.5, RD.zoom+0.1); renderPdf(); };
+$('#zOut').onclick = () => { RD.zoom = Math.max(0.6, +(RD.zoom - 0.1).toFixed(2)); renderPdf(); };
+$('#zIn').onclick = () => { RD.zoom = Math.min(3, +(RD.zoom + 0.1).toFixed(2)); renderPdf(); };
+$('#origPrev').onclick = () => { if(OD.doc && OD.page > 1){ OD.page--; renderOrig(); } };
+$('#origNext').onclick = () => { if(OD.doc && OD.page < OD.doc.numPages){ OD.page++; renderOrig(); } };
+$('#origZOut').onclick = () => { OD.zoom = Math.max(0.6, +(OD.zoom - 0.1).toFixed(2)); saveSplit(); renderOrig(); };
+$('#origZIn').onclick = () => { OD.zoom = Math.min(3, +(OD.zoom + 0.1).toFixed(2)); saveSplit(); renderOrig(); };
+$('#origClose').onclick = () => toggleOrig(false);
+$('#btnOrig').onclick = () => toggleOrig(!ORIG_OPEN);
 /* 滚动 = 翻页（2026-11-19 用户：「向下滚动PDF是下一页」）；节流，触控板一次手势不连翻 */
 /* 2026-11-21 用户第六条：「向下滑是要只滑动右边的滑动条，到最底部之后再下滑才到第二页、
    并且滚动条重置到顶部；现在是冲突了——滑动时条会动，然后还会切页」。
@@ -3051,6 +3412,31 @@ $('#readerBox').addEventListener('wheel', e => {
     wheelLock = false;
   }, 80);
 }, {passive:false});
+/* 原件侧的滚轮 = 翻原件的页（同一套「先滚到底再翻页」的手感，但绝不碰讲义页码） */
+let oWheelAt = 0, oWheelLock = false;
+$('#origBox').addEventListener('wheel', e => {
+  if(!OD.doc || Math.abs(e.deltaY) < 12) return;
+  const box = e.currentTarget;
+  const maxTop = box.scrollHeight - box.clientHeight;
+  const down = e.deltaY > 0;
+  if(maxTop > 4){
+    const atBottom = box.scrollTop >= maxTop - 2;
+    const atTop = box.scrollTop <= 2;
+    if((down && !atBottom) || (!down && !atTop)) return;
+  }
+  if(oWheelLock || Date.now() - oWheelAt < 320){ e.preventDefault(); return; }
+  oWheelLock = true; oWheelAt = Date.now();
+  e.preventDefault();
+  if(down) $('#origNext').click(); else $('#origPrev').click();
+  setTimeout(() => {
+    try{ box.scrollTop = down ? 0 : (box.scrollHeight - box.clientHeight); }catch(_){ }
+    oWheelLock = false;
+  }, 80);
+}, {passive:false});
+/* 方向键 / 滚轮只作用「最后碰过的那一侧」 */
+let LAST_PANE = 'lec';
+$('#readerBox').addEventListener('pointerenter', () => { LAST_PANE = 'lec'; });
+$('#origBox').addEventListener('pointerenter', () => { if(ORIG_OPEN) LAST_PANE = 'orig'; });
 /* 左键拖拽 = 平移（缩放后页面大于阅读框时） */
 let pan = null;
 $('#readerBox').addEventListener('pointerdown', e => {
@@ -3191,6 +3577,8 @@ async function jumpToCite(page, lesson){
       toast('同一份原件，已翻到 p.' + RD.page);
       return;
     }
+    // L44：右栏对照开着（或能开）就只翻右侧，讲义不动；窗口太窄才退回「打开原件」。
+    if(await citeIntoOrig(go, j)) return;
     toast('打开原件 p.' + go + '（' + (j.name || '原件') + '）');
     await openReader(j.rel, j.name, j.course || RD.code, go);
   }catch(e){ toast('跳转失败：' + e); }
@@ -3488,6 +3876,8 @@ function applyDock(){
   body.dataset.docks = nextDocks;
   const newSig = nextDocks + '|' + SIDE_W.left + '|' + SIDE_W.right + '|' + SIDE_SPLIT.left + '|' + SIDE_SPLIT.right;
   fitReadCard();
+  // L44：侧栏开关/拖宽会改中心区宽度，右栏宽度跟着重算，两边 PDF 也要按新宽度重画
+  try{ applySplit(); relayoutPanes(120); }catch(_){ }
   if(card) card.classList.remove('chat-on');   // 旧版会话定高的钩子，格子已经铺满，不再用
   if(oldSig !== newSig && RD.doc){
     clearTimeout(applyDock._rz);
@@ -3724,6 +4114,15 @@ function fitReadCardOnResize(){
   fitRaf = requestAnimationFrame(() => { fitRaf = 0; try{ fitReadCard(); }catch(_){ } });
 }
 window.addEventListener('resize', fitReadCardOnResize, {passive:true});
+let splitRz = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(splitRz);
+  splitRz = setTimeout(() => {
+    if(!RD.doc) return;
+    applySplit();
+    relayoutPanes(0);
+  }, 180);
+}, {passive:true});
 window.__plumaFitReadCard = fitReadCard;
 applyDock();   // 首屏先把页签条画出来（面板默认都在右边）
 initSideResizers();
@@ -4258,8 +4657,9 @@ document.addEventListener('keydown', e=>{
 document.addEventListener('keydown', e=>{
   if(PAGE!=='read' || !RD.doc) return;
   if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
-  if(e.key==='ArrowRight') $('#pgNext').click();
-  if(e.key==='ArrowLeft') $('#pgPrev').click();
+  const onOrig = LAST_PANE === 'orig' && ORIG_OPEN && OD.doc;
+  if(e.key==='ArrowRight'){ if(onOrig) $('#origNext').click(); else $('#pgNext').click(); }
+  if(e.key==='ArrowLeft'){ if(onOrig) $('#origPrev').click(); else $('#pgPrev').click(); }
 });
 
 async function loadNotes(){

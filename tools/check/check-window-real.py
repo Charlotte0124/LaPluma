@@ -32,6 +32,7 @@ r"""真窗口自测：在羽毛笔**自己的 WebView2 窗口**里量窗口矩�
   W20 窗口缩放后卡片仍铺满（四次改尺寸，卡片底边都在窗口底边上方 12px、无滚动）
   W21 拖动窗口不露白边（深色主题下拉大窗口，立刻连拍 3 张；窗口底色跟主题走）
   W22 阅读页不被 pdf.js 测量画布挤黑（滚动区高度 = 窗口，视口里没有盖着的黑画布）
+  W23 阅读并排对照原件（L44）：分栏比例/拖手/收起、两侧页码与缩放独立、点出处只翻右侧（讲义不动）
 
 注意：主脚本是 <script type="module">，函数不在 window 上——所以这里只点界面元素，
       不调页面函数；页面里只读 DOM、设选区。
@@ -170,6 +171,18 @@ def find_hwnd(pid):
 
     u.EnumWindows(CB(cb), 0)
     return int(hits[0]) if hits else 0
+
+
+def ensure_window(hwnd):
+    """判据要量的是可见窗口：上次异常退出可能把窗口留在最小化（还原尺寸被写成 159×27），
+    先恢复并放回一个正常大小（1266×842），再开始量。"""
+    u = ctypes.windll.user32
+    if u.IsIconic(wt.HWND(hwnd)):
+        u.ShowWindow(wt.HWND(hwnd), 9)          # SW_RESTORE
+        time.sleep(0.6)
+    u.SetWindowPos(wt.HWND(hwnd), None, 384, 116, 1266, 842, 0x0004 | 0x0010)  # NOZORDER|NOACTIVATE
+    time.sleep(0.6)
+    return rect_of(hwnd)
 
 
 def rect_of(hwnd):
@@ -479,6 +492,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--drag", action="store_true")
+    ap.add_argument("--shot", help="W23 结束时用 PrintWindow 拍一张真窗口图（给 docs\\资产 用）")
     args = ap.parse_args()
 
     try:
@@ -511,6 +525,7 @@ def main():
         if not hwnd:
             print("[没查] 找不到窗口句柄")
             return 2
+        ensure_window(hwnd)
 
         if not wait_http("http://127.0.0.1:%d/json/version" % cdp, 60):
             tail = ""
@@ -1304,8 +1319,22 @@ def main():
                         page.mouse.up()
                         time.sleep(1.8)
                         t3, p3 = rd("#rTitle"), rd("#pgVal")
-                        toast = rd("#toast")
                         want = "%d / %d" % (pick["n"], api.get("pages") or 0)
+                        # 2026-11-29 L44 起：点出处不再把讲义换掉，而是在右侧「原件」栏翻到第 N 页
+                        try:
+                            page.wait_for_function(
+                                "(w) => !document.getElementById('origPane').hidden && "
+                                "(document.getElementById('origPgVal').textContent||'').trim() === w",
+                                arg=want, timeout=12000)
+                        except Exception:  # noqa: BLE001
+                            pass
+                        time.sleep(0.6)
+                        pane = page.evaluate("""() => ({
+                          hidden: document.getElementById('origPane').hidden,
+                          name: (document.getElementById('origName').textContent||'').trim(),
+                          pg: (document.getElementById('origPgVal').textContent||'').trim(),
+                          toast: (document.getElementById('toast')||{}).textContent || ''
+                        })""")
                         if not api.get("ok"):
                             bad("W18 出处可点", "服务端没认出这一讲的原件：%r" % (api,))
                         elif (api.get("pages") or 0) < pick["n"]:
@@ -1316,15 +1345,18 @@ def main():
                         elif t2 != t0 or len(selv) < 2:
                             bad("W18 出处可点", "拖选经过出处时跳走了或没选上字：%r → %r / 选区 %r"
                                 % (t0, t2, selv))
-                        elif t3 != "Sample 01.pdf" or p3 != want:
-                            bad("W18 出处可点", "单击出处没打开原件那页：标题 %r → %r；页码 %r → %r（应为 %r）"
-                                % (t0, t3, p0, p3, want))
-                        elif "打开原件" not in toast:
-                            bad("W18 出处可点", "跳过去了但没提示：%r" % (toast,))
+                        elif pane["hidden"] or pane["pg"] != want or "Sample 01" not in pane["name"]:
+                            bad("W18 出处可点", "单击出处没在右栏打开原件那页：右栏 %r/%r/%r（应为 %r）"
+                                % (pane["hidden"], pane["name"], pane["pg"], want))
+                        elif t3 != t0 or p3 != p0:
+                            bad("W18 出处可点", "点出处把讲义也换了：标题 %r → %r；页码 %r → %r"
+                                % (t0, t3, p0, p3))
+                        elif "打开原件" not in pane["toast"]:
+                            bad("W18 出处可点", "跳过去了但没提示：%r" % (pane["toast"],))
                         else:
                             ok("W18 出处可点",
-                               "「%s」→ 单击打开 %s 的 %s（提示 %r）；点同一行别处与拖选都不跳（选区 %r）"
-                               % (pick["text"][:18], t3, p3, toast[:24], selv[:12]))
+                               "「%s」→ 右栏打开 %s 的 %s；讲义仍停 %s；点同一行别处与拖选都不跳（选区 %r）"
+                               % (pick["text"][:18], pane["name"], pane["pg"], p3, selv[:12]))
                 except Exception as e:  # noqa: BLE001
                     bad("W18 出处可点", "没验成：%r" % (e,))
 
@@ -1439,11 +1471,13 @@ def main():
                             bad("W19 侧栏会话", "除了提示还多出 %d 条回答（没 key 不该有答案）"
                                 % (ask["aAll"] - a_before - 1))
                         else:
-                            # 出处片：单击 → 打开这一讲原件的那一页（p.3，原件 8 页里的第 3 页）
+                            # 出处片：单击 → 右栏原件翻到这一讲的那一页（p.3，原件 8 页里的第 3 页）
+                            t_before = page.evaluate("document.querySelector('#rTitle').textContent.trim()")
                             page.click("#sideChat .msg .cite")
                             try:
                                 page.wait_for_function(
-                                    "document.querySelector('#rTitle').textContent.indexOf('Sample 01') >= 0",
+                                    "(!document.getElementById('origPane').hidden) && "
+                                    "(document.getElementById('origPgVal').textContent||'').trim() === '3 / 8'",
                                     timeout=25000)
                             except Exception:  # noqa: BLE001
                                 pass
@@ -1451,11 +1485,17 @@ def main():
                             jp = page.evaluate("""() => ({
                               title: document.querySelector('#rTitle').textContent.trim(),
                               pg: document.querySelector('#pgVal').textContent.trim(),
+                              hidden: document.getElementById('origPane').hidden,
+                              oname: (document.getElementById('origName').textContent||'').trim(),
+                              opg: (document.getElementById('origPgVal').textContent||'').trim(),
                               toast: (document.querySelector('#toast')||{}).textContent || ''
                             })""")
-                            if "Sample 01" not in jp["title"] or jp["pg"] != "3 / 8":
-                                bad("W19 侧栏会话", "点出处片没打开原件 p.3：标题 %r、页码 %r（提示 %r）"
-                                    % (jp["title"], jp["pg"], jp["toast"][:40]))
+                            if jp["hidden"] or "Sample 01" not in jp["oname"] or jp["opg"] != "3 / 8":
+                                bad("W19 侧栏会话", "点出处片没在右栏打开原件 p.3：右栏 %r/%r/%r（提示 %r）"
+                                    % (jp["hidden"], jp["oname"], jp["opg"], jp["toast"][:40]))
+                            elif jp["title"] != t_before:
+                                bad("W19 侧栏会话", "点出处片把讲义换了：%r → %r"
+                                    % (t_before, jp["title"]))
                             elif "打开原件" not in jp["toast"]:
                                 bad("W19 侧栏会话", "跳过去了但没提示：%r" % (jp["toast"],))
                             else:
@@ -1479,11 +1519,199 @@ def main():
                                 else:
                                     ok("W19 侧栏会话",
                                        "四页签（%s）；气泡「我」灰底靠右、「羽毛笔」带边框；"
-                                       "没 key 提问只出提示（%s）；出处片「%s」→ %s 的 %s；清除后只剩开场白（3 个例子）"
+                                       "没 key 提问只出提示（%s）；出处片「%s」→ 右栏 %s 的 %s；清除后只剩开场白（3 个例子）"
                                        % (" / ".join(h0["tabs"]), ask["warnText"][:20],
-                                          h0["cites"][0], jp["title"], jp["pg"]))
+                                          h0["cites"][0], jp["oname"], jp["opg"]))
                 except Exception as e:  # noqa: BLE001
                     bad("W19 侧栏会话", "没验成：%r" % (e,))
+
+            # ---- W23 阅读并排对照原件（2026-11-29 L44，用户点头的 32 号设计稿） ----
+            # 判七件事：分栏比例、拖手、两侧页码独立、两侧缩放独立、收起/展开、
+            #   点出处只翻右侧（讲义不动）、原件只显示这一讲那一份。
+            if opened:
+                try:
+                    open_drawer(page, "TDEMO")
+                    page.locator("#drFiles .f").filter(has_text="D02").first.click()
+                    page.wait_for_function(
+                        "(document.querySelector('#rSub')||{}).textContent.indexOf('D02') >= 0",
+                        timeout=30000)
+                    page.wait_for_function("document.querySelectorAll('#pdftext span').length > 3",
+                                           timeout=30000)
+                    time.sleep(0.6)
+                    if page.evaluate("document.getElementById('origPane').hidden"):
+                        page.click("#btnOrig")
+                    page.wait_for_function(
+                        "() => !document.getElementById('origPane').hidden && "
+                        "/\\d+ \\/ \\d+/.test(document.getElementById('origPgVal').textContent||'')",
+                        timeout=30000)
+                    time.sleep(1.0)
+
+                    def geo():
+                        return page.evaluate("""() => {
+                          const q = s => { const e = document.querySelector(s); if(!e) return null;
+                            const r = e.getBoundingClientRect();
+                            return {w: Math.round(r.width), h: Math.round(r.height),
+                                    x: Math.round(r.x), y: Math.round(r.y)}; };
+                          const rs = document.getElementById('readerSplit');
+                          const txt = (s) => (document.querySelector(s)||{}).textContent || '';
+                          const pv = txt('#origPgVal').trim().split('/');
+                          return {split: q('#readerSplit'), lec: q('#readerBox'), orig: q('#origPane'),
+                                  grip: q('#splitGrip'), ratio: rs ? q('#origPane').w / rs.getBoundingClientRect().width : 0,
+                                  pages: Number((pv[1]||'0').trim()),
+                                  pg: txt('#pgVal').trim(), opg: txt('#origPgVal').trim(),
+                                  z: txt('#zVal').trim(), oz: txt('#origZVal').trim(),
+                                  hidden: document.getElementById('origPane').hidden,
+                                  btn: (document.getElementById('btnOrig')||{}).className || ''};
+                        }""")
+
+                    g0 = geo()
+                    if g0["pages"] != 8:
+                        bad("W23 并排对照", "右栏原件页数 %r（应为 8）" % (g0["pages"],))
+                    elif g0["hidden"] or not g0["grip"] or g0["grip"]["w"] < 3 or g0["grip"]["w"] > 10:
+                        bad("W23 并排对照", "分栏没摆出来：hidden=%r grip=%r"
+                            % (g0["hidden"], g0["grip"]))
+                    elif not (0.30 <= g0["ratio"] <= 0.70) or g0["orig"]["w"] < 240:
+                        bad("W23 并排对照", "默认分栏比例/宽度不对：右栏 %dpx、占 %.1f%%"
+                            % (g0["orig"]["w"], g0["ratio"] * 100))
+                    else:
+                        # ① 页码独立
+                        page.click("#origNext"); time.sleep(0.9)
+                        g1 = geo()
+                        # ② 缩放独立
+                        page.click("#origZIn"); time.sleep(0.9)
+                        g2 = geo()
+                        page.click("#zIn"); time.sleep(0.9)
+                        g3 = geo()
+                        # ③ 拖分栏 + 双击回默认
+                        gr = g0["grip"]
+                        page.mouse.move(gr["x"] + gr["w"] // 2, gr["y"] + gr["h"] // 2)
+                        page.mouse.down()
+                        for i in range(1, 6):
+                            page.mouse.move(gr["x"] + gr["w"] // 2 - i * 18, gr["y"] + gr["h"] // 2)
+                            time.sleep(0.03)
+                        page.mouse.up(); time.sleep(1.1)
+                        g4 = geo()
+                        page.dblclick("#splitGrip"); time.sleep(1.1)
+                        g5 = geo()
+                        # ④ 收起 / 展开
+                        page.click("#origClose"); time.sleep(0.9)
+                        g6 = geo()
+                        page.click("#btnOrig")
+                        page.wait_for_function("!document.getElementById('origPane').hidden", timeout=15000)
+                        time.sleep(1.1)
+                        g7 = geo()
+                        # ⑤ 点出处只翻右侧
+                        pick = {"n": 0}
+                        for _ in range(7):
+                            pick = page.evaluate(CITE_PICK)
+                            if pick.get("n"):
+                                break
+                            page.click("#pgNext")
+                            time.sleep(0.8)
+                        cite_ok = None
+                        if pick.get("n"):
+                            lp0 = page.evaluate("(document.querySelector('#pgVal')||{}).textContent.trim()")
+                            t0c = page.evaluate("document.querySelector('#rTitle').textContent.trim()")
+                            page.mouse.move(pick["x"], pick["y"])
+                            page.mouse.down(); time.sleep(0.06); page.mouse.up()
+                            try:
+                                page.wait_for_function(
+                                    "(w) => (document.getElementById('origPgVal').textContent||'').trim() === w",
+                                    arg="%d / 8" % pick["n"], timeout=15000)
+                            except Exception:  # noqa: BLE001
+                                pass
+                            time.sleep(0.6)
+                            cite_ok = page.evaluate("""() => ({
+                              title: document.querySelector('#rTitle').textContent.trim(),
+                              pg: document.querySelector('#pgVal').textContent.trim(),
+                              opg: (document.getElementById('origPgVal').textContent||'').trim(),
+                              toast: (document.querySelector('#toast')||{}).textContent || ''
+                            })""")
+
+                        probs = []
+                        if g1["opg"] == g0["opg"] or g1["pg"] != g0["pg"]:
+                            probs.append("翻原件时讲义也跟着翻了（%s → %s；原件 %s → %s）"
+                                         % (g0["pg"], g1["pg"], g0["opg"], g1["opg"]))
+                        if g2["oz"] == g0["oz"] or g2["z"] != g0["z"]:
+                            probs.append("原件缩放串到讲义（%s → %s；讲义 %s → %s）"
+                                         % (g0["oz"], g2["oz"], g0["z"], g2["z"]))
+                        if g3["z"] == g2["z"] or g3["oz"] != g2["oz"]:
+                            probs.append("讲义缩放串到原件（%s → %s；原件 %s → %s）"
+                                         % (g2["z"], g3["z"], g2["oz"], g3["oz"]))
+                        if g4["orig"]["w"] < g0["orig"]["w"] + 40:
+                            probs.append("拖手没把右栏拖宽（%d → %d）" % (g0["orig"]["w"], g4["orig"]["w"]))
+                        if abs(g5["orig"]["w"] - g0["orig"]["w"]) > 15:
+                            probs.append("双击没回到默认比例（%d → %d，原 %d）"
+                                         % (g0["orig"]["w"], g5["orig"]["w"], g0["orig"]["w"]))
+                        if not g6["hidden"] or g6["lec"]["w"] < g5["lec"]["w"] + 80:
+                            probs.append("收起后右栏没让位（hidden=%r 讲义 %d → %d）"
+                                         % (g6["hidden"], g5["lec"]["w"], g6["lec"]["w"]))
+                        if g7["hidden"] or abs(g7["orig"]["w"] - g0["orig"]["w"]) > 30:
+                            probs.append("再打开没恢复原宽度（%d → %d）"
+                                         % (g0["orig"]["w"], g7["orig"]["w"]))
+                        if not pick.get("n"):
+                            probs.append("翻了 7 页没找到「课件 p.N」靶子")
+                        elif not cite_ok or cite_ok["title"] != t0c:
+                            probs.append("点出处把讲义换了：%r" % (cite_ok and cite_ok["title"],))
+                        elif cite_ok["pg"] != lp0:
+                            probs.append("点出处把讲义页码改了：%s → %s" % (lp0, cite_ok["pg"]))
+                        elif cite_ok["opg"] != "%d / 8" % pick["n"]:
+                            probs.append("点出处右栏没翻到 p.%d：%r" % (pick["n"], cite_ok["opg"]))
+                        elif "打开原件" not in cite_ok["toast"]:
+                            probs.append("点出处没提示：%r" % (cite_ok["toast"],))
+                        if probs:
+                            bad("W23 并排对照", "；".join(probs))
+                        else:
+                            ok("W23 并排对照",
+                               "分栏 %.1f%%（右栏 %dpx）· 拖手 %d→%d→双击 %d · 页码 %s/%s 与缩放 %s/%s 各走各的 · "
+                               "收起后讲义 %dpx、再开回 %dpx · 出处「%s」只翻右侧到 %s（讲义仍 %s）"
+                               % (g0["ratio"] * 100, g0["orig"]["w"], g0["orig"]["w"], g4["orig"]["w"],
+                                  g5["orig"]["w"], g0["pg"], g1["opg"], g0["z"], g2["oz"],
+                                  g6["lec"]["w"], g7["orig"]["w"], pick.get("text", "")[:14],
+                                  cite_ok and cite_ok["opg"], lp0))
+                        if args.shot:
+                            try:
+                                if page.evaluate("document.documentElement.dataset.theme") != "light":
+                                    page.click("#btnTheme2")
+                                    time.sleep(1.4)
+                                # 拍图前收成「干净的一屏」：右侧停笔记（不关侧栏，免得弹 toast）、
+                                #   两边 100%、讲义停在有出处的那页
+                                page.click("#btnNotes")
+                                time.sleep(0.4)
+                                try:
+                                    page.click("#tabNotes")
+                                except Exception:  # noqa: BLE001
+                                    pass
+                                time.sleep(1.0)
+                                for _ in range(25):
+                                    if page.evaluate("(document.querySelector('#zVal')||{}).textContent.trim()") == "100%":
+                                        break
+                                    page.click("#zOut")
+                                    time.sleep(0.35)
+                                for _ in range(25):
+                                    if page.evaluate("(document.querySelector('#origZVal')||{}).textContent.trim()") == "100%":
+                                        break
+                                    page.click("#origZOut")
+                                    time.sleep(0.35)
+                                for _ in range(20):
+                                    if page.evaluate("(document.querySelector('#pgVal')||{}).textContent.trim()").startswith("4 /"):
+                                        break
+                                    page.click("#pgNext")
+                                    time.sleep(0.6)
+                                for _ in range(20):
+                                    if page.evaluate("(document.querySelector('#origPgVal')||{}).textContent.trim()").startswith("2 /"):
+                                        break
+                                    page.click("#origNext")
+                                    time.sleep(0.6)
+                                time.sleep(1.2)
+                                img = snap_phys(hwnd)
+                                Path(args.shot).parent.mkdir(parents=True, exist_ok=True)
+                                img.save(args.shot)
+                                print("[图] 已拍 %s（%dx%d）" % (args.shot, img.width, img.height))
+                            except Exception as e:  # noqa: BLE001
+                                print("[图] 没拍成：%r" % (e,))
+                except Exception as e:  # noqa: BLE001
+                    bad("W23 并排对照", "没验成：%r" % (e,))
 
             # ---- W12 滚动条槽固定：有没有滚动条，内容宽度都不变 ----
             try:
