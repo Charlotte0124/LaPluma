@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>原型 32 · 阅读页讲义与原件并排对照</title>
+<style>
+:root{
+  --bg:#111110; --card:#1c1c1a; --card2:#232321; --line:#2e2e2b; --line2:#262624;
+  --ink:#e9e7e2; --sub:#9c9992; --faint:#6f6c66; --reader-bg:#0d0d0c;
+  --red:#e2565c; --amber:#e0a34a; --green:#7fbf93;
+  --cite-ink:#8fb8dd; --cite-bg:#1b2530; --cite-line:#2f4358;
+}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1240px;padding:26px 30px 40px;background:var(--bg);color:var(--ink);
+  font:14px/1.62 "Microsoft YaHei","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1{font-size:37px;font-weight:600;margin:0 0 12px;letter-spacing:.01em}
+.kick{font-size:12px;letter-spacing:.16em;color:var(--amber);margin:0 0 10px;font-family:Consolas,monospace}
+.sub{font-size:17px;color:var(--sub);margin:0 0 10px;line-height:1.9}
+.sub b{color:var(--ink);font-weight:600}
+.meta{display:flex;gap:22px;flex-wrap:wrap;font-size:14px;color:var(--faint);border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  padding:12px 0;margin:16px 0 26px}
+.meta b{color:var(--sub);font-weight:500}
+h2{font-size:22px;font-weight:600;margin:34px 0 6px;display:flex;align-items:center;gap:10px}
+h2 .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);
+  font-size:14px;font-weight:600;flex:none}
+.cap{font-size:13.5px;color:var(--faint);margin:0 0 14px;line-height:1.9}
+.cap b{color:var(--sub);font-weight:600}
+
+/* ---------- 应用窗口 ---------- */
+.app{background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.wbar{display:flex;align-items:center;gap:9px;height:36px;padding:0 12px;background:#0c0c0b;border-bottom:1px solid var(--line);
+  font-size:12px;color:var(--sub)}
+.wbar .fe{font-size:13px}
+.wbar b{color:var(--ink);font-weight:600;font-size:12.5px}
+.wbar .ver{color:var(--faint);font-size:11px}
+.wbar .wc{margin-left:auto;display:flex;gap:0;align-items:center;color:var(--faint);font-size:13px}
+.wbar .wc span{width:40px;text-align:center;line-height:36px}
+.wbar .wc span:last-child{color:#e2565c}
+.nav{display:flex;align-items:center;gap:26px;padding:10px 20px;border-bottom:1px solid var(--line2)}
+.brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:.03em}
+.brand em{font-style:italic;font-weight:400;color:var(--faint);font-family:Georgia,serif;font-size:12.5px}
+.nav nav{display:flex;gap:2px}
+.nav nav a{font-size:12.5px;padding:5px 14px;border-radius:999px;color:var(--sub)}
+.nav nav a.on{background:var(--ink);color:var(--bg)}
+.nav .hr{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:12px;color:var(--sub)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;margin-right:5px}
+.tbtn{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);
+  border-radius:999px;padding:4px 11px;font-size:11.5px;color:var(--sub);white-space:nowrap}
+.tbtn.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+
+.read-card{margin:10px 12px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.read-top{display:flex;align-items:flex-start;gap:16px;padding:13px 16px 12px;border-bottom:1px solid var(--line2)}
+.read-top .t{font-size:16.5px;font-weight:600;line-height:1.35}
+.read-top .p{font-size:11.5px;color:var(--faint);margin-top:2px;font-family:Consolas,monospace}
+.read-ctl{margin-left:auto;display:flex;gap:7px;align-items:center;padding-top:2px}
+.read-body{display:grid;grid-template-columns:1fr 5px 0.72fr;grid-template-rows:minmax(0,1fr);height:470px;background:var(--reader-bg)}
+.pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.ph{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;background:var(--card);border-bottom:1px solid var(--line2);flex:none}
+.chip{font-size:10.5px;font-weight:600;letter-spacing:.06em;border-radius:5px;padding:2px 7px;flex:none}
+.chip.lec{background:var(--ink);color:var(--bg)}
+.chip.orig{background:transparent;color:var(--amber);border:1px solid rgba(224,163,74,.5)}
+.ph .nm{font-size:11px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ph .ctl{margin-left:auto;display:flex;gap:6px;align-items:center;flex:none}
+.seg{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--card2);
+  font-family:Consolas,monospace;font-size:10.5px;color:var(--sub);height:24px}
+.seg i{font-style:normal;padding:0 6px;color:var(--faint)}
+.seg b{font-weight:500;color:var(--ink);min-width:34px;text-align:center;font-family:"Microsoft YaHei",sans-serif;font-size:10.5px}
+.seg b.w{min-width:40px}
+.ph .x{width:22px;height:22px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--faint);font-size:12px;line-height:1}
+.pv{flex:1;min-height:0;position:relative;overflow:hidden}
+.pv .stage{position:absolute;inset:12px;display:flex;align-items:center;justify-content:center}
+.pv img{max-width:100%;max-height:100%;display:block;background:#fff;border:1px solid #34342f;box-shadow:0 2px 8px rgba(0,0,0,.55),0 14px 34px rgba(0,0,0,.45);border-radius:1px}
+.splitter{position:relative;background:#242422;cursor:ew-resize}
+.splitter::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:56px;margin:-28px 0 0 -5.5px;border-radius:7px;
+  background:#3f3f39;border:1px solid #55554e;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.splitter::before{content:"⇔";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;
+  font-size:10px;color:#c9c5b8;line-height:1}
+
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 26px;margin:14px 0 0;padding:0;list-style:none}
+.legend li{font-size:13px;color:var(--sub);line-height:1.8;position:relative;padding-left:26px}
+.legend li i{position:absolute;left:0;top:3px;width:18px;height:18px;border-radius:50%;background:var(--amber);color:#111;
+  font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center}
+.legend li b{color:var(--ink);font-weight:600}
+
+/* ---------- 表格 ---------- */
+table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 0}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line2);vertical-align:top;line-height:1.75}
+th{font-size:11.5px;letter-spacing:.08em;color:var(--faint);font-weight:500;border-bottom:1px solid var(--line)}
+td b{color:var(--ink);font-weight:600}
+td .good{color:var(--green)}
+td .warn{color:var(--amber)}
+td .bad{color:var(--red)}
+.code{font-family:Consolas,monospace;font-size:12px;background:var(--card2);border:1px solid var(--line2);border-radius:4px;padding:1px 5px;color:var(--sub)}
+
+/* ---------- 小图 ---------- */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mini{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--reader-bg)}
+.mini .mh{display:flex;align-items:center;gap:7px;height:30px;padding:0 9px;background:var(--card);border-bottom:1px solid var(--line2);font-size:10px;color:var(--faint)}
+.mini .mh .chip{font-size:9.5px;padding:1px 6px}
+.mini .mb{height:132px;display:grid;place-items:center;padding:10px;position:relative}
+.mini .mb.split{grid-template-columns:1fr 1px 0.72fr;padding:0}
+.mini .mb .z{display:grid;place-items:center;height:100%}
+.mini .pg{background:#f2efe7;border-radius:1px;box-shadow:0 2px 10px rgba(0,0,0,.5);width:74px;height:104px;
+  display:flex;flex-direction:column;gap:4px;padding:9px 8px;color:#26241f}
+.mini .pg .ln{height:3px;background:#cfc9bc;border-radius:2px}
+.mini .pg .ln.s{width:62%}
+.mini .pg .tt{font-size:6px;letter-spacing:.06em;color:#8a8478;margin-bottom:2px}
+.mini .pg.dark{background:#151513;box-shadow:0 2px 10px rgba(0,0,0,.6)}
+.mini .pg.dark .ln{background:#3b3a35}
+.mini .pg.dark .tt{color:#6f6c66}
+.mini .empty{text-align:center;font-size:11px;color:var(--faint);line-height:1.9;padding:0 18px}
+.mini .empty b{display:block;color:var(--sub);font-size:11.5px;margin-bottom:3px}
+.mini .empty .btn2{display:inline-block;margin-top:7px;border:1px solid var(--line);border-radius:6px;padding:2px 9px;font-size:10px;color:var(--sub)}
+.tagline{font-size:11.5px;color:var(--faint);margin:7px 2px 0}
+.tagline b{color:var(--sub);font-weight:600}
+
+/* 页码不串示意 */
+.flow{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.flow .row{display:grid;grid-template-columns:58px 1fr;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line2)}
+.flow .row:last-child{border-bottom:0}
+.flow .lab{font-size:10px;letter-spacing:.1em;color:var(--faint)}
+.flow .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hstrip{display:flex;align-items:center;gap:7px;height:30px;padding:0 9px;background:var(--card2);border:1px solid var(--line);border-radius:7px;font-size:10px;color:var(--faint);min-width:0}
+.hstrip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.5px}
+.hstrip .n{margin-left:auto;font-family:Consolas,monospace;font-size:10.5px;color:var(--sub);flex:none}
+.hstrip .n.jump{color:var(--amber);font-weight:600}
+.cite{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--cite-ink);background:var(--cite-bg);
+  border:1px solid var(--cite-line);border-radius:5px;padding:1px 6px}
+.arrowrow{font-size:12px;color:var(--faint);padding:2px 0 4px}
+
+/* 侧栏顺序条 */
+.slots{display:flex;gap:6px;align-items:stretch;margin:8px 0 0;font-size:10.5px;color:var(--faint)}
+.slots div{border:1px dashed var(--line);border-radius:6px;padding:6px 10px;text-align:center;line-height:1.6}
+.slots .rd{border-style:solid;border-color:#4a4a45;color:var(--sub);flex:1}
+.slots .mid{flex:2.2;color:var(--ink)}
+.slots .mid small{display:block;color:var(--faint);font-size:9.5px}
+
+.note{font-size:12.5px;color:var(--faint);line-height:1.9;border-left:2px solid var(--amber);padding:2px 0 2px 12px;margin:12px 0 0}
+.note b{color:var(--sub)}
+.ok{color:var(--green)}
+footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;font-size:12px;color:var(--faint);line-height:1.9}
+</style>
+</head>
+<body>
+
+<p class="kick">PREVIEW · 32 · 需求 L44</p>
+<h1>阅读页 · 讲义与原件并排对照</h1>
+<p class="sub">口径先定：<b>分栏</b>，左讲义 / 右原件。不是抽屉——抽屉一开就盖住讲义，对照时得来回关；分栏能同时看、能拖宽、能收起，两边各翻各的页。</p>
+<div class="meta">
+  <span><b>日期</b> 2026-11-29</span>
+  <span><b>状态</b> 待你点头，<span class="warn">未动 ui</span></span>
+  <span><b>样张</b> 原型-32-阅读并排对照.html</span>
+  <span><b>数据</b> DEMO D02 讲义 + docs\示例\桃花源记-范本.pdf（均为示例数据）</span>
+</div>
+
+<h2><span class="n">1</span>主形态：拖得动、收得起、两边各一套</h2>
+<p class="cap">窗口里就是分栏的样子：左边是现在读的讲义，右边这一讲的原件。两页之间的竖条是拖手；两个页头各有一组页码与缩放；右页头的 <b>×</b> 收起原件，顶栏的「⇹ 对照原件」再打开。</p>
+
+<div class="app">
+  <div class="wbar"><span class="fe">✒</span><b>羽毛笔 La Pluma</b><span class="ver">v1.9.25</span><span class="wc"><span>—</span><span>▢</span><span>✕</span></span></div>
+  <div class="nav">
+    <div class="brand">✒ 羽毛笔 <em>La Pluma</em></div>
+    <nav><a>课程</a><a>生成</a><a class="on">阅读</a><a>上线</a></nav>
+    <div class="hr"><span><span class="dot"></span>模型已配置 · DeepSeek 4.1 Flash</span><span class="tbtn">◐ 深色</span><span>教学</span><span>设置</span></div>
+  </div>
+  <div class="read-card">
+    <div class="read-top">
+      <div>
+        <div class="t">D02_桃花源记_讲义.pdf</div>
+        <div class="p">DEMO/01_讲义/D02_桃花源记_讲义.pdf</div>
+      </div>
+      <div class="read-ctl">
+        <span class="tbtn on">⇹ 对照原件</span>
+        <span class="tbtn">▤ 显示侧栏</span>
+        <span class="tbtn">译</span>
+        <span class="tbtn">⤢ 全屏</span>
+        <span class="tbtn">◐ 深色</span>
+      </div>
+    </div>
+    <div class="read-body">
+      <div class="pane">
+        <div class="ph">
+          <span class="chip lec">讲义</span>
+          <span class="nm">D02_桃花源记_讲义.pdf</span>
+          <span class="ctl">
+            <span class="seg"><i>‹</i><b>3 / 13</b><i>›</i></span>
+            <span class="seg"><i>−</i><b class="w">100%</b><i>＋</i></span>
+          </span>
+        </div>
+        <div class="pv"><div class="stage"><img src="32-assets/lec-p3.png" alt="讲义第 3 页（DEMO D02）"></div></div>
+      </div>
+      <div class="splitter"></div>
+      <div class="pane">
+        <div class="ph">
+          <span class="chip orig">原件</span>
+          <span class="nm">桃花源记-范本.pdf</span>
+          <span class="ctl">
+            <span class="seg"><i>‹</i><b>2 / 4</b><i>›</i></span>
+            <span class="seg"><i>−</i><b class="w">90%</b><i>＋</i></span>
+            <span class="x">×</span>
+          </span>
+        </div>
+        <div class="pv"><div class="stage"><img src="32-assets/orig-p2.png" alt="原件第 2 页（docs\示例\桃花源记-范本.pdf）"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<ul class="legend">
+  <li><i>1</i><b>拖手：</b>按住两页之间的竖条左右拖，30%–70% 之间；双击回到 58 : 42。</li>
+  <li><i>2</i><b>讲义页头：</b>页码与缩放只管左边；原来在卡片顶栏的那两组挪到了这里，位置变了、行为没变。</li>
+  <li><i>3</i><b>原件页头：</b>自己一套页码与缩放，60%–300%；原件几张就翻几张（这份范本是 4 页）。</li>
+  <li><i>4</i><b>收起：</b>点右页头「×」或再点顶栏「⇹ 对照原件」；收起后讲义占满，比例记着，再打开还原。</li>
+</ul>
+
+<h2><span class="n">2</span>为什么选分栏，不用对照抽屉</h2>
+<table>
+  <tr><th style="width:14%">做法</th><th style="width:29%">能不能同时看</th><th style="width:29%">对阅读的干扰</th><th>结论</th></tr>
+  <tr><td><b>分栏</b>（这一稿）</td><td class="good">能。讲义与原件并排，翻哪边看哪边</td><td>占宽度；可拖、可收，窄了就收起来</td><td><b>采用。</b>对照是持续动作，不是一次性的核对</td></tr>
+  <tr><td>对照抽屉</td><td class="bad">不能。抽屉一开盖住讲义半边</td><td>要对照就得反复开关抽屉</td><td>不做。原来「抽屉点开单页看」保留不动（L04）</td></tr>
+  <tr><td>另开窗口 / 外部阅读器</td><td class="warn">能，但要切窗口</td><td>焦点在两窗之间来回跳，页码还得自己对</td><td>不做。与「软件里能核对」的定位相反</td></tr>
+</table>
+<p class="cap" style="margin-top:10px">代价说清：分栏后讲义列会变窄（1150px 窗口下讲义约 663px）。窄窗口（&lt; 900px）不自动展开，按钮变灰并提示先收起侧栏或拉宽窗口。</p>
+
+<h2><span class="n">3</span>两边的页码与缩放不串</h2>
+<p class="cap">每一侧只认自己页头里的那两个控件。下面是点一次出处的前后：<b>讲义停在 p.3 不动，右侧原件从小节对应的 p.2 翻到 p.3</b>。</p>
+<div class="flow">
+  <div class="row">
+    <span class="lab">点之前</span>
+    <div class="pair">
+      <div class="hstrip"><span class="chip lec">讲义</span><span class="nm">D02_桃花源记_讲义.pdf</span><span class="n">3 / 13 · 100%</span></div>
+      <div class="hstrip"><span class="chip orig">原件</span><span class="nm">桃花源记-范本.pdf</span><span class="n">2 / 4 · 90%</span></div>
+    </div>
+  </div>
+  <div class="row">
+    <span class="lab"></span>
+    <div class="pair" style="align-items:center">
+      <div style="text-align:center"><span class="cite">课件 p.3 ↗</span></div>
+      <div class="arrowrow" style="text-align:center">↓ 只翻这一侧：2/4 → 3/4</div>
+    </div>
+  </div>
+  <div class="row">
+    <span class="lab">点之后</span>
+    <div class="pair">
+      <div class="hstrip"><span class="chip lec">讲义</span><span class="nm">D02_桃花源记_讲义.pdf</span><span class="n">3 / 13 · 100%</span></div>
+      <div class="hstrip"><span class="chip orig">原件</span><span class="nm">桃花源记-范本.pdf</span><span class="n jump">3 / 4 · 90%</span></div>
+    </div>
+  </div>
+</div>
+<table style="margin-top:14px">
+  <tr><th style="width:26%">动作</th><th>作用在哪一侧</th></tr>
+  <tr><td>点页头 <span class="code">‹ ›</span>、点 <span class="code">− ＋</span></td><td>只作用该页头那一侧；另一侧页码、缩放都不动</td></tr>
+  <tr><td>滚轮 / <span class="code">← →</span> / <span class="code">PgUp PgDn</span></td><td>只作用鼠标所在（或最后点过）的那一侧，不跨栏</td></tr>
+  <tr><td>点讲义里的 <span class="code">课件 p.N</span></td><td><b>右侧原件翻到第 N 页，讲义不动</b>（沿用 L16「出处可点跳原件」的语义；原件只有 M 页、N &gt; M 时照实提示，不硬翻）</td></tr>
+  <tr><td>换一讲 / 换一份讲义</td><td>右栏换成这一讲的原件并回第 1 页；找不到原件就进 §4 的空态</td></tr>
+  <tr><td>拖选文字、记笔记、翻译、右键菜单</td><td>只作用讲义侧。原件侧只读：不接笔记、不接翻译、不接选中菜单</td></tr>
+</table>
+<p class="note"><b>一处要你定的冲突：</b>交接卡写的是「点『课件 p.N』仍在讲义侧翻页，不串到原件」，可 L16 与现有 W18 判据都是「点出处 → 打开原件第 N 页」。分栏以后，这一稿按 L16 走（只翻右侧）。如果你要的是「点它只翻讲义、右侧别动」，说一声，我改——两种都能实现，但判据写法相反。</p>
+
+<h2><span class="n">4</span>收起态、没有原件、和其它侧栏怎么排</h2>
+<div class="duo">
+  <div>
+    <div class="mini">
+      <div class="mh"><span class="chip lec">讲义</span><span class="nm">D02_桃花源记_讲义.pdf</span><span class="n" style="margin-left:auto;font-family:Consolas,monospace">3 / 13</span></div>
+      <div class="mb"><div class="pg dark" style="width:104px;height:112px"><span class="tt">DEMO · D02</span><span class="ln" style="width:70%"></span><span class="ln"></span><span class="ln s"></span><span class="ln"></span><span class="ln s"></span></div></div>
+    </div>
+    <p class="tagline"><b>收起后：</b>讲义回到整宽，顶栏按钮变回「⇹ 对照原件」，右页头整条不占位。</p>
+  </div>
+  <div>
+    <div class="mini">
+      <div class="mh"><span class="chip lec">讲义</span><span class="nm">D02_桃花源记_讲义.pdf</span><span class="n" style="margin-left:auto;font-family:Consolas,monospace">3 / 13</span><span class="chip orig" style="margin-left:6px">原件</span><span class="n" style="font-family:Consolas,monospace">— / —</span></div>
+      <div class="mb split">
+        <div class="z"><div class="pg dark" style="width:80px;height:104px"><span class="ln"></span><span class="ln s"></span><span class="ln"></span></div></div>
+        <div style="background:var(--line2)"></div>
+        <div class="empty"><b>这一讲没有原件</b>只有导入的讲次才有原件<br><span class="btn2">打开课程抽屉</span></div>
+      </div>
+    </div>
+    <p class="tagline"><b>没有原件：</b>右栏不消失，给一句人话与出口；顶栏按钮半灰，仍可收起。</p>
+  </div>
+</div>
+
+<p class="cap" style="margin:18px 0 6px">与四角侧栏共存时，顺序固定为：<b>左侧栏 | 讲义 | 原件 | 右侧栏</b>。原件永远紧贴讲义，侧栏在外侧；侧栏拖宽不挤压原件（窗口同步向外加宽，沿用 v1.9.25 的行为）。</p>
+<div class="slots">
+  <div class="rd">左侧栏<br><small>笔记 / 翻译</small></div>
+  <div class="rd mid">讲义<small>现在的阅读区</small></div>
+  <div class="rd mid">原件<small>新增 · 最小 340px</small></div>
+  <div class="rd">右侧栏<br><small>会话 / 列表</small></div>
+</div>
+
+<h2><span class="n">5</span>规格与边界（实现按这张表）</h2>
+<table>
+  <tr><th style="width:18%">项</th><th style="width:44%">口径</th><th>为什么</th></tr>
+  <tr><td><b>默认比例</b></td><td>58 : 42（讲义 : 原件）；拖手范围 30%–70%；双击回 58 : 42</td><td>讲义是主，原件够看清一页；比例可调，不用改代码</td></tr>
+  <tr><td><b>最小宽度</b></td><td>原件 &ge; 340px；中心区 &lt; 900px 时不自动展开，按钮灰 + 提示</td><td>再窄就看不清一页，不如收起</td></tr>
+  <tr><td><b>记忆</b></td><td>比例与收起状态存 localStorage（<span class="code">pluma.splitN</span>）；重开软件还在</td><td>和侧栏宽度、主题同一套做法，不写进课程数据</td></tr>
+  <tr><td><b>页码 / 缩放</b></td><td>两侧各自记；缩放 60%–300%、步进 10%；翻页按该 PDF 实际页数</td><td>两份 PDF 页数不同，共用一套必然串</td></tr>
+  <tr><td><b>只列谁</b></td><td>当前课程 <span class="code">00_原件</span> 里的 PDF；按 <span class="code">source_of(课程, 讲号)</span> 认这一讲那一份</td><td>与侧栏「列表」同口径；docx / pptx 读不了，不列</td></tr>
+  <tr><td><b>渲染</b></td><td>复用现有 pdf.js 渲染器，一次一页、切页才画；同一份 PDF 复用 document</td><td>大 PDF 不能整本预载；与现在阅读页同一性能口径</td></tr>
+  <tr><td><b>只读</b></td><td>原件侧不接笔记 / 翻译 / 选中菜单 / 出处跳转</td><td>原件是「核对用」，不产生内容；要记笔记回讲义侧</td></tr>
+  <tr><td><b>主题</b></td><td>沿用现有渲染与反相逻辑，这一稿不碰</td><td>浅色主题下白底原件被反相成黑页是另一条（第 3 项），修好后这里自然对</td></tr>
+  <tr><td><b>失败怎么说</b></td><td>原件打不开 / 页数不足：右栏内一句人话 + 重试，不静默空白</td><td>空白页看不出是坏了还是没原件</td></tr>
+</table>
+
+<h2><span class="n">6</span>点头之后怎么落</h2>
+<table>
+  <tr><th style="width:22%">步</th><th>落点</th></tr>
+  <tr><td>1 实现</td><td><span class="code">ui\index.html</span> 的 <span class="code">#readerBox</span> 外套一层分栏；右栏用 <span class="code">/api/orig-of</span>（已有）取这一讲原件；新增 <span class="code">#origPane</span> 的页码 / 缩放 / 收起</td></tr>
+  <tr><td>2 判据</td><td><span class="code">check-reading-tools.py</span> 新增：分栏比例、两侧页码独立、两侧缩放独立、收起/展开、选中只作用讲义；<span class="code">check-window-real.py</span> 新增 <b>W20</b>（真窗口量分栏与两侧不串）。先在临时副本里造坏看红，再报绿</td></tr>
+  <tr><td>3 规矩</td><td>AGENTS §十一 补一条（分栏是唯一形态；页码/缩放分侧；原件只读），并让 <span class="code">check-rules-wired</span> 认到</td></tr>
+  <tr><td>4 截图</td><td>DEMO-only 重拍 <span class="code">docs\资产\界面-阅读-并排对照.png</span>；发布包三重回验照 §二十三</td></tr>
+</table>
+
+<h2><span class="n">7</span>这一稿没做的事</h2>
+<table>
+  <tr><th style="width:30%">没做</th><th>原因</th></tr>
+  <tr><td>改 <span class="code">ui\</span> 任何一个文件</td><td>按 AGENTS §一：你先看图点头，点头前不动界面</td></tr>
+  <tr><td>原件侧记笔记 / 翻译 / 选中</td><td>原件是核对对象，不是第二份讲义；要记就回讲义侧</td></tr>
+  <tr><td>「打开原件所在文件夹」</td><td>与并排对照是两个入口，一个动作只留一个；这条若还要，单独说</td></tr>
+  <tr><td>手机端 / 链接→课程 / v2.0 的其它项</td><td>不混进补丁版（交接卡 §⑤）</td></tr>
+</table>
+
+<footer>
+  <p><b>怎么重拍：</b>样张是单文件 HTML（引 <span class="code">样张\32-assets\</span> 两张示例页图），Edge 无头 1280 宽、2 倍缩放整页截图，存 <span class="code">32-阅读并排对照.png</span>，再在 <span class="code">docs\预览\README.md</span> 登记。</p>
+  <p><b>数据来源：</b>讲义页 = DEMO/01_讲义/D02_桃花源记_讲义.pdf p.3；原件页 = docs/示例/桃花源记-范本.pdf p.2。两张都是仓库里的示例数据，不含真实课程。</p>
+</footer>
+
+</body>
+</html>
