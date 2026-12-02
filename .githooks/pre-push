@@ -13,4 +13,11 @@ echo "[pre-push] 主页版本与图 ..."
 python -X utf8 tools/check/check-readme-fresh.py || { echo "[pre-push] 主页版本/图比最新版旧，推送已取消"; exit 1; }
 echo "[pre-push] 隐私扫描 ..."
 python -X utf8 tools/check/check-privacy.py || { echo "[pre-push] 真实课程名会公开，推送已取消"; exit 1; }
+# 2026-12-03：推送前把已定稿的新增功能登记进源石索引（只写工作树，定版 freeze 才提交）
+# 本地没有源石仓就跳过；登记失败只告警不拦推送——登记不该挡住产品发版。
+ORIGINIUM="${ORIGINIUM_HOME:-F:/DSH/work/源石/Originium}"
+if [ -f "$ORIGINIUM/tools/register-push.py" ]; then
+    echo "[pre-push] 源石登记 lapluma ..."
+    python -X utf8 "$ORIGINIUM/tools/register-push.py" --project lapluma || echo "[pre-push] [黄] 源石登记失败：推送照常，稍后重跑 index-scan 补"
+fi
 echo "[pre-push] 通过"
