@@ -8,13 +8,15 @@
   「这些都加入 PRTS 的羽毛笔规矩里面」+「没有触发的方法…增加一下自动触发规矩的方法」
 所以这两条不能只写在文档里，得有机器判据，并且挂进提交钩子与 CI 自动跑。
 
-四条判据（不花钱、不联网、约 1 秒）：
+七项判据（A–E，其中 B/D 各两项；不花钱、不联网、约 1 秒）：
   A 全英提示词：`engine\\_draft.py` 的 `_SYS_EN` 必须明确要求「英文（中文）」，
     且带 `CO2（二氧化碳）` 这种正例（防止只写「保留中文」被模型自由发挥）。
   B 图真画出来：拿一份合成的 lesson（带 fig 块、图文件真实存在）跑 `_build_讲义.build()`，
     HTML 里必须有 `<img src="file://…">` 与 `<figcaption>`，图注要带出处「课件 p.」。
   C 缺图不静默：把图文件拿掉再 build 一次，`builder.MISSING` 必须非空（上层才能报「缺图不打」）。
   D 图注规范：每张 `<figure>` 都要有非空 figcaption（空图注等于没注明来源）。
+  E 章节引言：节开头的块必须叫「章节引言」，不是「讲法」；有 lec_points 时渲染成
+    `<ul class="lec-points">`，每条带出处。
 
 用法：python tools\\check\\check-lecture-rules.py
 退出码：0 全绿；1 有红；2 没查（缺 pymupdf / 模块导入失败）
@@ -80,10 +82,11 @@ def _build(section_blocks, course_code="LRCHECK"):
     import _build_讲义 as B  # noqa: E402
     B.COURSE = "DEMO"                    # 出厂示例课；和 engine\_make.py 里同样的切法
     lesson = B.load("D01", "zh")
-    # 真实 section 的字段是 body（块列表）+ lec（讲法）；合成一份带 fig 的
+    # 真实 section 的字段是 body（块列表）+ lec（章节引言）；合成一份带 fig 的
     lesson["sections"] = [{
         "no": "1", "zh": "第一节", "en": "Section 1",
         "lec": "这一步只验证「图会不会真的画出来」。",
+        "lec_points": [("重点一", "课件 p.1"), ("重点二", "§1")],
         "body": section_blocks,
     }]
     return B, B.build(lesson)
@@ -107,6 +110,9 @@ def rule_bcd() -> None:
         chk(caps and all(c.strip() for c in caps), "D 每张图都有非空图注",
             "；".join(c.strip()[:24] for c in caps[:2]))
         chk(any("课件 p." in c for c in caps), "B 图注带出处「课件 p.」", caps[0].strip()[:30] if caps else "无图注")
+        chk("章节引言：" in html and "讲法" not in html, "E 节开头叫「章节引言」", "不是「讲法」")
+        chk('class="lec-points"' in html and "重点一" in html and "· 课件 p.1" in html,
+            "E 列点带出处", "lec-points + · 课件 p.1")
 
         # C：图文件不在时，必须记进 MISSING（上层才能报「缺图不打」）
         png.unlink()

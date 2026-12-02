@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark" data-reader="大学">
+<html lang="zh-CN" data-theme="dark" data-reader="大学" data-lang="zh">
 
 <head>
 <meta charset="utf-8">
@@ -22,9 +22,18 @@
   @page{size:A4; margin:15mm 16mm 16mm}
   h2,h3{break-after:avoid}
   h2{break-before:page}
-  .lec{margin:3.4mm 0; padding:2mm 0 2mm 4mm; border-left:2px solid var(--line);
-       color:var(--text); font-size:10.3pt}
+  /* 2026-12-03 用户：每节开头那块不再叫「讲法」，改叫「章节引言」：
+     先用一小段说清这一节讲什么，再列 2–4 条本节重点，每条带出处。 */
+  .lec-wrap{margin:3.4mm 0; padding:2mm 0 2mm 4mm; border-left:2px solid var(--line)}
+  .lec{margin:0; color:var(--text); font-size:10.3pt}
   .lec b:first-child{color:var(--amber)}
+  /* 列点用两列，避免三条重点把一节推到第二页；每条前面一个琥珀点。 */
+  .lec-points{margin:1.2mm 0 0; padding:0; list-style:none; display:grid;
+              grid-template-columns:1fr 1fr; gap:0.7mm 4mm; color:var(--text);
+              font-size:9.2pt; line-height:1.55}
+  .lec-points li{position:relative; padding-left:3.5mm}
+  .lec-points li::before{content:"·"; position:absolute; left:0; color:var(--amber); font-weight:700}
+  .lec-points .lp-src{color:var(--dim); font-size:8pt; margin-left:1.5mm}
   .pb{break-before:page}
   p,li{break-inside:avoid}
   section.sec{break-inside:avoid}
@@ -104,9 +113,11 @@
   figure img{display:block; margin:0 auto; width:auto; max-width:100%; max-height:66mm;
              border:1px solid var(--line); border-radius:8px; background:#fff}
   figcaption{color:var(--mute); font-size:8.6pt; margin-top:1.6mm; text-align:center}
-  table:not(.sym){width:100%; border-collapse:collapse; margin:3mm 0; font-size:9.2pt;
+  table:not(.sym){width:100%; border-collapse:collapse; margin:2.4mm 0; font-size:9pt;
                   table-layout:fixed}
-  table:not(.sym) th,table:not(.sym) td{border:1px solid var(--line); padding:1.8mm 2.2mm;
+  /* 2026-12-03：章节引言加了列点后，§3 的 12 行表把例题挤到下一页（版式门量到 p7 从正文
+     中间开始）。表本身不删内容，只把行内边距从 1.8mm 收到 1.0mm，给同页留出例题的位置。 */
+  table:not(.sym) th,table:not(.sym) td{border:1px solid var(--line); padding:1mm 2.2mm;
                   text-align:left; vertical-align:top; overflow-wrap:anywhere}
   table:not(.sym) th{background:var(--card); color:var(--dim); font-weight:600}
   thead{display:table-header-group}
@@ -151,6 +162,12 @@
 
 <section class="sec">
 <h2><span class="no">0</span><span class="zh">本讲导读</span><span class="en">Read Me First</span></h2>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>这一节先给整讲的读法：先有骨架，再抠字词，最后谈主题；不背年代，也不背「标准答案」。</p>
+<ul class="lec-points">
+<li>先有骨架：四段叙事怎么走<span class="lp-src">· §2</span></li>
+<li>再抠字词：古今异义（semantic shift）与通假<span class="lp-src">· §3</span></li>
+</ul>
+</div>
 <p><b>这一节能解决什么。</b>让你在读原文之前知道它在讲什么事、为什么值得读——先有骨架，再抠字词，最后才谈主题。</p>
 <p><b>这一节不能解决什么。</b>不替你背文学史年代（记不住不影响读懂本文），也不给「标准答案式」的中心思想（central theme），只给判断依据。</p>
 <div class="note"><span class="tag">读法</span>把本文当成一个<b>叙事</b>来读：谁进了哪里、看到了什么、后来又怎样。三段都发生在「桃花源（Peach Blossom Spring）」里，第四段回到「找不到」，落点就在这个「找不到」上。</div>
@@ -159,9 +176,14 @@
 
 <section class="sec">
 <h2><span class="no">1</span><span class="zh">陶渊明与这篇文章的位置</span><span class="en">Author and Setting</span></h2>
-<p class="lec"><b>讲法。</b>先说清作者与时代，再谈文章。依据是《宋书·隐逸传》与本文小序的说法（课件 p.1）：他做官做得不开心，辞了回乡下，写的东西多半跟田园、跟「另一种活法」有关。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>先说清作者与时代，再谈文章。依据是《宋书·隐逸传》与本文小序的说法（课件 p.1）：他做官做得不开心，辞了回乡下，写的东西多半跟田园、跟「另一种活法」有关。</p>
+<ul class="lec-points">
+<li>作者与时代：东晋末年到南朝宋初，做过彭泽令，八十多天辞官<span class="lp-src">· 课件 p.1</span></li>
+<li>写作背景：战乱、赋役、人口流亡；桃花源（Peach Blossom Spring）是「把现实倒过来写」<span class="lp-src">· 课件 p.1</span></li>
+</ul>
+</div>
 <p>陶渊明（约 365—427），东晋末年到南朝宋初的人。他做过几任小官，最后一任是彭泽县令，只做了八十多天就辞了，理由写在《归去来兮辞》序里：不想为了五斗米向乡里小儿折腰。这不是清高姿态，是算过账的选择——当时的官场要站队、要应酬，他受不了。</p>
-<p>《桃花源（Peach Blossom Spring）记》常被认为写于他归隐之后。它不是凭空想出来的：战乱、赋役、人口流亡是那个时代的日常，所以他笔下那个「不知有汉，无论魏晋」的地方，本质是<b>把现实倒过来写</b>——外面越乱，里面越安稳。</p>
+<p>《桃花源记》常被认为写于他归隐之后。它不是凭空想出来的：战乱、赋役、人口流亡是那个时代的日常，所以他笔下那个「不知有汉，无论魏晋」的地方，本质是<b>把现实倒过来写</b>——外面越乱，里面越安稳。</p>
 <blockquote><span class="en">晋太元中，武陵人捕鱼为业。缘溪行，忘路之远近。</span>
 <span class="ref">课件 p.2 · 开篇一句，时代与主人公都在里面</span></blockquote>
 <div class="eg"><div class="ask">开篇写「晋太元中」，为什么把一个模糊的年号写清楚，却把主人公写成「捕鱼为业」的无名者？</div><ol><li>年号给的是<b>可信的坐标</b>：让读者以为这是真事，后面「不复得路」才有分量（课件 p.4）</li><li>不给姓名给职业，是因为他要的不是一个人，而是<b>一类人</b>——普通、无特权、随时可能被时代碾过去的那类</li><li>两件事合起来：用真实的外壳，装一个不可能的梦</li></ol><div class="a">答案：真年号 + 无名者 = 可信的外壳。这一点决定后文为什么必须写「不复得路」，见 §6。</div></div>
@@ -169,8 +191,13 @@
 
 <section class="sec">
 <h2><span class="no">2</span><span class="zh">四段骨架与三条线索</span><span class="en">Four Movements, Three Threads</span></h2>
-<p class="lec"><b>讲法。</b>先把叙事顺序（narrative order）画出来，再谈细节。四段的段落大意（paragraph gist）我用一句话概括（课件 p.4），你读完可以自己改——改得动，说明你真读懂了；改不动，说明还在背。</p>
-<p>四段的段落大意我一句话一段，表在下面（课件 p.4）；表后的三条线索（narrative thread）用来把它们串起来（课件 p.2）。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>先把叙事顺序（narrative order）画出来，再谈细节。四段的段落大意（paragraph gist）我用一句话概括（课件 p.4），你读完可以自己改——改得动，说明你真读懂了；改不动，说明还在背。</p>
+<ul class="lec-points">
+<li>四段骨架：进入 → 展开 → 转折 → 收束<span class="lp-src">· 课件 p.4</span></li>
+<li>三条线索（narrative thread）：空间、人物对话（dialogue）、记号<span class="lp-src">· 课件 p.2</span></li>
+</ul>
+</div>
+<p>四段的段落大意我一句话一段，表在下面（课件 p.4）；表后的三条线索用来把它们串起来（课件 p.2）。</p>
 <table>
 <tr><th style="width:8%">段</th><th style="width:52%">段落大意（一句话）</th><th style="width:40%">在文章里的作用</th></tr>
 <tr><td>一</td><td>渔人缘溪误入桃花林，穿过山口，见到村子</td><td>进入：把读者带进去</td></tr>
@@ -178,25 +205,30 @@
 <tr><td>三</td><td>渔人出来后沿路做记号，太守派人去找，找不到</td><td>转折：记号失效，入口消失</td></tr>
 <tr><td>四</td><td>刘子骥想去，没去成，此后无人问津</td><td>收束：把「找不到」钉死</td></tr>
 </table>
-<p>三条线索贯穿全篇：一是<b>空间</b>线索，从溪到林到山到洞口到村，一路「越来越窄」，最后「豁然开朗」；二是<b>人物对话（dialogue）</b>，全靠问答交代背景，作者一次也没站出来解说；三是<b>记号</b>，处处志之是全文唯一一次「人想留住什么」，结果恰好在这一处失效。</p>
+<p>三条线索贯穿全篇：一是<b>空间</b>线索，从溪到林到山到洞口到村，一路「越来越窄」，最后「豁然开朗」；二是<b>人物对话</b>，全靠问答交代背景，作者一次也没站出来解说；三是<b>记号</b>，处处志之是全文唯一一次「人想留住什么」，结果恰好在这一处失效。</p>
 <p>环境描写（setting）不是闲笔：桃花林写「芳草鲜美，落英缤纷」，进村写「土地平旷，屋舍俨然」，一外一内，先美后安，读者的安全感是被这两笔铺出来的。</p>
 <div class="eg"><div class="ask">如果把第三段「处处志之」删掉，故事还能讲完吗？</div><ol><li>能讲完，但会变成「偶然走丢」的奇闻，而不是「有人想回去、回不去」的悲剧</li><li>记号是全文唯一一次主动挽留；它失效，才说明桃花源（Peach Blossom Spring）不接受被安排</li><li>所以这一笔不是道具，是主题的一半</li></ol><div class="a">答案：删得掉，代价是把主题删掉了。判断依据：第四段「不复得路」靠的正是记号的失效。</div></div>
 </section>
 
 <section class="sec">
 <h2><span class="no">3</span><span class="zh">十二个字词：通假、古今异义、一词多义</span><span class="en">Twelve Words That Trip You Up</span></h2>
-<p class="lec"><b>讲法。</b>文言文（Classical Chinese）读不懂，九成不是语法问题，是字词。这一节只做一件事：把最容易按今义理解的十二个词挑出来，一个词给三样——句中义、今天的意思、凭什么这样判（课件 p.3）。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>文言文（Classical Chinese）读不懂，九成是字词，不是语法。这一节把最容易按今义理解的十二个词挑出来，一个词给三样：句中义、今义、判断依据（课件 p.3）。</p>
+<ul class="lec-points">
+<li>三条依据：搭配、上下文、句式<span class="lp-src">· 课件 p.3</span></li>
+<li>十二词分三类：通假 / 古今异义（semantic shift） / 一词多义（polysemy）<span class="lp-src">· 课件 p.3</span></li>
+</ul>
+</div>
 <p>先立三条判断依据，后面每个词都能套（课件 p.3）：①看搭配，「率妻子邑人」里「妻子」后面跟「邑人」，说明它跟人并列，只能是「妻子和儿女」；②看上下文，「绝境」前有「来此」，后有「不复出焉」，只能是「与世隔绝的地方」；③看句式，「渔人甚异之」里「异」带了宾语，只能是动词或意动用法（putative usage）。</p>
 <p>下面这张表是 §3 的整理，一栏是句中义，一栏是今天的意思（课件 p.3）：</p>
 <table>
 <tr><th style="width:10%">词</th><th style="width:45%">句中义（本文）</th><th style="width:45%">今天的意思 / 辨析</th></tr>
-<tr><td>妻子</td><td>妻子和儿女</td><td>今只指男子的配偶（古今异义（semantic shift））</td></tr>
+<tr><td>妻子</td><td>妻子和儿女</td><td>今只指男子的配偶（古今异义）</td></tr>
 <tr><td>绝境</td><td>与世隔绝的地方</td><td>今多指走投无路的处境（古今异义）</td></tr>
 <tr><td>无论</td><td>不要说、更不必说</td><td>今是连词「不管」（古今异义）</td></tr>
 <tr><td>交通</td><td>交错相通</td><td>今指运输事业（古今异义）</td></tr>
 <tr><td>鲜美</td><td>鲜艳美丽</td><td>今多形容味道好（古今异义）</td></tr>
 <tr><td>俨然</td><td>整齐的样子</td><td>今多指「好像、宛然」</td></tr>
-<tr><td>寻</td><td>随即、不久（寻病终）</td><td>今是「寻找」（一词多义（polysemy））</td></tr>
+<tr><td>寻</td><td>随即、不久（寻病终）</td><td>今是「寻找」（一词多义）</td></tr>
 <tr><td>志</td><td>做记号（处处志之）/ 标记（寻向所志）</td><td>同字两义，一动词一名词</td></tr>
 <tr><td>要</td><td>同「邀」，邀请（通假字（phonetic loan character））</td><td>今为「需要、重要」</td></tr>
 <tr><td>具</td><td>同「俱」，全、都（通假字）</td><td>今为「具备、工具」</td></tr>
@@ -208,7 +240,12 @@
 
 <section class="sec">
 <h2><span class="no">4</span><span class="zh">四句最容易译错的句子</span><span class="en">Four Sentences, One Method</span></h2>
-<p class="lec"><b>讲法。</b>句子翻译（sentence translation）不考文采，考的是「逐字对上 + 语序调整 + 补出省略」。方法固定三步：先按词切分（断句（sentence segmentation）），再把每个词的句中义填进去，最后补主语、调语序（课件 p.3）。（句译见课件 p.3 的对照栏）</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>句子翻译（sentence translation）不考文采，考的是「逐字对上 + 语序调整 + 补出省略」。方法固定三步：先按词切分（断句（sentence segmentation）），再把每个词的句中义填进去，最后补主语、调语序（课件 p.3）。（句译见课件 p.3 的对照栏）</p>
+<ul class="lec-points">
+<li>方法固定三步：切分 → 填义 → 补省略、调语序<span class="lp-src">· 课件 p.3</span></li>
+<li>四句都从课件原文来，逐句对照<span class="lp-src">· 课件 p.2、p.3</span></li>
+</ul>
+</div>
 <p>四句都出自课件 p.2 的原文，逐句译法见课件 p.3 的对照欄；每题先切分、再填义（课件 p.3）。</p>
 <div class="eg"><div class="ask">「问今是何世，乃不知有汉，无论魏晋。」</div><ol><li>切分：问 / 今 / 是 / 何世 ‖ 乃 / 不知 / 有汉 ‖ 无论 / 魏晋</li><li>填义：是=这；乃=竟然；无论=不要说</li><li>成品：（他们）问现在是什么朝代，竟然不知道有过汉朝，更不必说魏晋了</li></ol><div class="a">答案：三处要点——「是」「乃」「无论」。少一处就扣一处，这是可数的。</div></div>
 <div class="eg"><div class="ask">「此人一一为具言所闻，皆叹惋。」</div><ol><li>切分：此人 / 一一 / 为 / 具言 / 所闻 ‖ 皆 / 叹惋</li><li>补省略：为（之）具言——「之」指村里人，翻译时要补出来</li><li>成品：这个人为他们详细说了自己所听到的事，（听的人）都感叹惋惜</li></ol><div class="a">答案：难点是省略宾语与「具言」的「具」（详细）。</div></div>
@@ -218,12 +255,17 @@
 
 <section class="sec">
 <h2><span class="no">5</span><span class="zh">写作手法：白描、虚实与留白</span><span class="en">How It Is Written</span></h2>
-<p class="lec"><b>讲法。</b>这一节讲他「怎么写的」。三样手法，每样都给你指一处原文当证据（课件 p.2、p.4），你不同意可以拿别的原文反驳——这就是文学分析该有的样子。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>这一节讲他「怎么写的」。三样手法，每样都给你指一处原文当证据（课件 p.2、p.4），你不同意可以拿别的原文反驳——这就是文学分析该有的样子。</p>
+<ul class="lec-points">
+<li>三样手法：白描（plain sketch）、虚实结合（real-and-imagined）、留白（deliberate blank）<span class="lp-src">· 课件 p.2、p.4</span></li>
+<li>每样手法都指一处原文当证据<span class="lp-src">· 课件 p.2、p.4</span></li>
+</ul>
+</div>
 <p>三样手法各有一处证据（课件 p.2、p.4），先给例子再给结论：</p>
 <ul>
-  <li><b>白描（plain sketch）</b>：不形容，只列名词与动作。「土地平旷，屋舍俨然，有良田美池桑竹之属」——一个形容词都没有，画面却全出来了。</li>
-  <li><b>虚实结合（real-and-imagined）</b>：年号、郡名、人名（刘子骥实有其人）都是实的，桃花源（Peach Blossom Spring）本身是虚的；实的外壳越硬，虚的部分越可信。</li>
-  <li><b>留白（deliberate blank）</b>：村里人「避秦时乱」之后几百年怎么过的，作者一个字没写；渔人出去后有没有人信他，也没写。空出来的地方，读者自己填。</li>
+  <li><b>白描</b>：不形容，只列名词与动作。「土地平旷，屋舍俨然，有良田美池桑竹之属」——一个形容词都没有，画面却全出来了。</li>
+  <li><b>虚实结合</b>：年号、郡名、人名（刘子骥实有其人）都是实的，桃花源（Peach Blossom Spring）本身是虚的；实的外壳越硬，虚的部分越可信。</li>
+  <li><b>留白</b>：村里人「避秦时乱」之后几百年怎么过的，作者一个字没写；渔人出去后有没有人信他，也没写。空出来的地方，读者自己填。</li>
 </ul>
 <p>还有一处常被忽略的<b>详略（proportion of detail）</b>：进村前的路写得极细（溪、林、山、口、光），出村后的寻找写得极简（志之、寻向所志、遂迷）。详的让人身临其境，略的让失败来得干脆——这是作者在控制节奏。</p>
 <div class="eg"><div class="ask">「芳草鲜美，落英缤纷」这八个字，改写成「桃花开得很美，花瓣落了一地」好不好？</div><ol><li>不好在两点：一是变虚了，「鲜美」「缤纷」是直接给出的画面，改写后成了评价</li><li>二是失去了对仗与节奏，八个字两句，读起来像走路，改写后像说明文</li><li>结论：白描的力量来自具体与克制，不是来自华丽</li></ol><div class="a">答案：评价可以主观，理由要能指到字上。回看 §5 第一条。</div></div>
@@ -231,8 +273,13 @@
 
 <section class="sec">
 <h2><span class="no">6</span><span class="zh">主题：为什么偏要「不复得路」</span><span class="en">Why the Road Is Lost</span></h2>
-<p class="lec"><b>讲法。</b>最后落到主题。我的判断：这篇文章的<b>中心思想（central theme）</b>不在「桃花源（Peach Blossom Spring）多好」，而在「回不去」。理由三条，都能从文本里指出来（课件 p.4）。</p>
-<p>第一条：<b>寄托（allegory）</b>的方向是现实（课件 p.4）。陶渊明写的不是旅游见闻，是他那个时代缺什么——没有战乱、没有赋役、老少各得其所。这些恰恰是东晋末年最缺的东西。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>最后落到主题。我的判断：这篇文章的<b>中心思想（central theme）</b>不在「桃花源（Peach Blossom Spring）多好」，而在「回不去」。理由三条，都能从文本里指出来（课件 p.4）。</p>
+<ul class="lec-points">
+<li>中心思想不在「桃花源多好」，在「回不去」<span class="lp-src">· 课件 p.4</span></li>
+<li>三条理由：寄托（allegory）现实、记号失效、结尾关门<span class="lp-src">· 课件 p.4</span></li>
+</ul>
+</div>
+<p>第一条：<b>寄托</b>的方向是现实（课件 p.4）。陶渊明写的不是旅游见闻，是他那个时代缺什么——没有战乱、没有赋役、老少各得其所。这些恰恰是东晋末年最缺的东西。</p>
 <p>第二条：记号失效是刻意的（课件 p.4）。渔人「处处志之」，太守「遣人随其往」，结果「遂迷」。如果作者想让读者相信桃花源存在，就该让他们找到；偏不，说明他要的不是「存在」，而是「不可复制」。</p>
 <p>第三条：结尾把可能性关死（课件 p.4）。「南阳刘子骥，高尚士也，闻之，欣然规往。未果，寻病终。后遂无问津者。」——连最该找到的人也失败了，于是世上不再有人找。这就是<b>世外桃源（hidden utopia）</b>这个词后来为什么总带一点遗憾。</p>
 <blockquote><span class="en">后遂无问津者。</span>
@@ -242,7 +289,12 @@
 
 <section class="sec">
 <h2><span class="no">7</span><span class="zh">本讲小结</span><span class="en">Takeaways</span></h2>
-<p class="lec"><b>讲法。</b>收口用一张表，每条都配一个能自己验的动作——不许只留「我觉得」。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>收口用一张表，每条都配一个能自己验的动作——不许只留「我觉得」。</p>
+<ul class="lec-points">
+<li>四组收口：骨架 / 字词 / 译句 / 主题<span class="lp-src">· §7</span></li>
+<li>每组配一个能自查的动作<span class="lp-src">· §7</span></li>
+</ul>
+</div>
 <table>
 <tr><th style="width:22%">记住什么</th><th style="width:50%">一句话</th><th style="width:28%">怎么自查</th></tr>
 <tr><td>骨架</td><td>进入 → 展开 → 转折 → 收束，四段一件事</td><td>合上讲义，自己用一句话复述每一段</td></tr>
@@ -255,7 +307,12 @@
 
 <section class="sec">
 <h2><span class="no">8</span><span class="zh">自测</span><span class="en">Self-check</span></h2>
-<p class="lec"><b>讲法。</b>五题都不考背诵：给你一个判断任务，答案里写明回哪一节。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>五题都不考背诵：给你一个判断任务，答案里写明回哪一节。</p>
+<ul class="lec-points">
+<li>五题都是判断任务，不考背诵<span class="lp-src">· §8</span></li>
+<li>答案末尾回看对应节号<span class="lp-src">· §8</span></li>
+</ul>
+</div>
 
 <div class="q"><b>Q1.</b> 「率妻子邑人来此绝境」中的「妻子」和「绝境」，分别是什么意思？判断依据是什么？</div>
 <div class="ans">答：妻子 = 妻子和儿女；绝境 = 与世隔绝的地方。依据是搭配（与「邑人」并列）与上下文（「不复出焉」）。回看 §3。</div>
@@ -275,7 +332,12 @@
 
 <section class="sec">
 <h2><span class="no">9</span><span class="zh">术语表</span><span class="en">Glossary</span></h2>
-<p class="lec"><b>讲法。</b>本讲用到的词，每个都标了英文与出处节——写作业、查资料都用得着。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>本讲用到的词，每个都标了英文与出处节——写作业、查资料都用得着。</p>
+<ul class="lec-points">
+<li>按英文与出处节整理<span class="lp-src">· §9</span></li>
+<li>写作业、查资料时按表回查<span class="lp-src">· §9</span></li>
+</ul>
+</div>
 
 <table class="glossary">
   <colgroup><col style="width:20%"><col style="width:27%"><col style="width:15%"><col style="width:38%"></colgroup>
@@ -309,7 +371,12 @@
 
 <section class="sec">
 <h2><span class="no">10</span><span class="zh">附录</span><span class="en">Appendix</span></h2>
-<p class="lec"><b>讲法。</b>一张字词速查 + 一组常见误解，考前十分钟看这张就够。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>一张字词速查 + 一组常见误解，考前十分钟看这张就够。</p>
+<ul class="lec-points">
+<li>一张字词速查，按古今异义 / 通假 / 一词多义分组<span class="lp-src">· §10</span></li>
+<li>一组常见误解，考前十分钟看<span class="lp-src">· §10</span></li>
+</ul>
+</div>
 
 <table class="sym">
 <tr><th>符号 / 缩写</th><th>读法·含义</th><th>出处</th></tr>

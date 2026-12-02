@@ -69,7 +69,7 @@ _SYS_ZH = """你是课程讲义编辑。把给定课件（逐页文本，页码�
 硬规则（全部遵守）：
 1. 只用课件里真实存在的内容，禁止编造事实、数字、药名；课件没写的就不写。
 2. 每节至少一处出处标注，格式严格为「课件 p.N」；引用原句用 q 块。
-3. 每节必须有 lec（讲法，1-2 句）。
+3. 每节必须有 lec（章节引言，1-2 句，说清这一节讲什么）和 lec_points（2-3 条本节重点，每条带「课件 p.N」或 §节号）。
 4. 每个内容节（§0 导读除外）至少一个 eg（例题 / 计算 / 配制步骤）。
 5. 每节 2-4 段，单段 ≤ 120 字；整节控制在一页内（约 600 字），宁多分节。
 6. 术语表至少 20 条，每条带页码。
@@ -90,7 +90,7 @@ _SYS_EN = """You are a course handout editor. Turn the given lecture slides (pag
 Hard rules:
 1. Use ONLY facts present in the slides. Never invent facts, numbers, or drug names.
 2. Every section cites at least one source as "课件 p.N" (keep this exact Chinese marker); use q blocks for direct quotes.
-3. Every section needs "lec" (how to teach it, 1-2 sentences).
+3. Every section needs "lec" (chapter overview, 1-2 sentences: what this section teaches) and "lec_points" (2-3 key points, each with a "课件 p.N" or §section anchor).
 4. Every content section (except §0) needs at least one "eg" block (worked example / calculation / preparation steps).
 5. Each section 2-4 paragraphs, at most 60 words each; keep one section within one printed page (~350 words).
 6. Glossary at least 20 rows, each with a page: [中文术语, English term, "课件 p.N", one-line note]
@@ -118,12 +118,14 @@ Hard rules:
 _SCHEMA = """{
   "zh": "本讲中文标题（英文模式也留中文原名）", "en": "English Title", "sub": "一句话副标题",
   "sections": [
-    {"no": "0", "zh": "本讲导读", "en": "Read Me First", "lec": "讲法",
+    {"no": "0", "zh": "本讲导读", "en": "Read Me First", "lec": "章节引言（1-2 句）",
+     "lec_points": [["本节重点一", "课件 p.5"], ["本节重点二", "§2"]],
      "body": [["p", "段落，标出处（课件 p.5）"], ["q", "课件原句", "课件 p.5"],
               ["ul", ["要点一", "要点二"]], ["eg", "题面", ["步骤1", "步骤2"], "答案"],
               ["table", ["列一", "列二"], [["a", "b"]], ["50%", "50%"]]]}
   ],
   "summary": {"no": "6", "zh": "本讲小结", "en": "Takeaways", "lec": "…",
+    "lec_points": [["重点一", "§6"], ["重点二", "§6"]],
     "head": ["要做什么", "要点", "怎么验"], "head_widths": ["26%", "42%", "32%"],
     "rows": [["…", "…", "…"]], "tail": "一句收尾"},
   "glossary": {"no": "7", "zh": "术语表", "en": "Glossary", "lec": "…",

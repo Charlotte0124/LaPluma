@@ -88,7 +88,7 @@ def make(nos: list, course: str | None = None, emit=print, lang: str | None = No
             else:
                 emit('  没找到课件图目录。用这条指定：python tools\\assets.py --set %s "<课件图目录>"'
                      % lesson['code'])
-            emit('[停] 缺图不打——先补图或改讲法（把那张图换成自绘结构图）')
+            emit('[停] 缺图不打——先补图或改章节引言（把那张图换成自绘结构图）')
             return 1
         if llang == "en":
             html2, n = html, 0          # 全英档：正文已是英文，不再插「（English）」

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark" data-reader="大学">
+<html lang="zh-CN" data-theme="dark" data-reader="大学" data-lang="zh">
 
 <head>
 <meta charset="utf-8">
@@ -22,9 +22,18 @@
   @page{size:A4; margin:15mm 16mm 16mm}
   h2,h3{break-after:avoid}
   h2{break-before:page}
-  .lec{margin:3.4mm 0; padding:2mm 0 2mm 4mm; border-left:2px solid var(--line);
-       color:var(--text); font-size:10.3pt}
+  /* 2026-12-03 用户：每节开头那块不再叫「讲法」，改叫「章节引言」：
+     先用一小段说清这一节讲什么，再列 2–4 条本节重点，每条带出处。 */
+  .lec-wrap{margin:3.4mm 0; padding:2mm 0 2mm 4mm; border-left:2px solid var(--line)}
+  .lec{margin:0; color:var(--text); font-size:10.3pt}
   .lec b:first-child{color:var(--amber)}
+  /* 列点用两列，避免三条重点把一节推到第二页；每条前面一个琥珀点。 */
+  .lec-points{margin:1.2mm 0 0; padding:0; list-style:none; display:grid;
+              grid-template-columns:1fr 1fr; gap:0.7mm 4mm; color:var(--text);
+              font-size:9.2pt; line-height:1.55}
+  .lec-points li{position:relative; padding-left:3.5mm}
+  .lec-points li::before{content:"·"; position:absolute; left:0; color:var(--amber); font-weight:700}
+  .lec-points .lp-src{color:var(--dim); font-size:8pt; margin-left:1.5mm}
   .pb{break-before:page}
   p,li{break-inside:avoid}
   section.sec{break-inside:avoid}
@@ -104,9 +113,11 @@
   figure img{display:block; margin:0 auto; width:auto; max-width:100%; max-height:66mm;
              border:1px solid var(--line); border-radius:8px; background:#fff}
   figcaption{color:var(--mute); font-size:8.6pt; margin-top:1.6mm; text-align:center}
-  table:not(.sym){width:100%; border-collapse:collapse; margin:3mm 0; font-size:9.2pt;
+  table:not(.sym){width:100%; border-collapse:collapse; margin:2.4mm 0; font-size:9pt;
                   table-layout:fixed}
-  table:not(.sym) th,table:not(.sym) td{border:1px solid var(--line); padding:1.8mm 2.2mm;
+  /* 2026-12-03：章节引言加了列点后，§3 的 12 行表把例题挤到下一页（版式门量到 p7 从正文
+     中间开始）。表本身不删内容，只把行内边距从 1.8mm 收到 1.0mm，给同页留出例题的位置。 */
+  table:not(.sym) th,table:not(.sym) td{border:1px solid var(--line); padding:1mm 2.2mm;
                   text-align:left; vertical-align:top; overflow-wrap:anywhere}
   table:not(.sym) th{background:var(--card); color:var(--dim); font-weight:600}
   thead{display:table-header-group}
@@ -148,7 +159,12 @@
 
 <section class="sec">
 <h2><span class="no">0</span><span class="zh">本讲导读</span><span class="en">Read Me First</span></h2>
-<p class="lec"><b>讲法。</b>这一讲不教任何课程内容，只回答一个问题：你写的那份 Python 数据，是怎么变成一本能打印的 PDF 的。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>这一讲不教任何课程内容，只回答一个问题：你写的那份 Python 数据，是怎么变成一本能打印的 PDF 的。</p>
+<ul class="lec-points">
+<li>只回答「数据怎么变成 PDF」<span class="lp-src">· §0</span></li>
+<li>不教课程内容，也不讲怎么写出好例题<span class="lp-src">· §0</span></li>
+</ul>
+</div>
 <p><b>这一节能解决什么。</b>让你在十分钟内看懂仓库里每个目录在流水线的哪一段，并且能自己改一个字、再生成一份。</p>
 <p><b>这一节不能解决什么。</b>不解释三道门的判据为什么这样定（那是 `docs\使用\03-三道门.md` 的事），也不讲怎么写出好例题。</p>
 <div class="note"><span class="tag">整条线</span>一份数据（D01.py）→ 讲义源（source html） HTML → 过内容门（content gate） → 无头浏览器（headless browser）打 PDF → 过版式门（layout gate） → 成品。</div>
@@ -157,7 +173,12 @@
 
 <section class="sec">
 <h2><span class="no">1</span><span class="zh">一份讲义由什么组成</span><span class="en">Anatomy of a Handout</span></h2>
-<p class="lec"><b>讲法。</b>先看目录与文件名，再看那张表：仓库里每一样东西，只负责流水线的一段（依据：仓根目录树，§1）。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>先看目录与文件名，再看那张表：仓库里每一样东西，只负责流水线的一段（依据：仓根目录树，§1）。</p>
+<ul class="lec-points">
+<li>先看目录与文件名，再看表<span class="lp-src">· §1</span></li>
+<li>每样东西只负责流水线的一段<span class="lp-src">· §1</span></li>
+</ul>
+</div>
 <table>
 <tr><th style="width:20%">目录</th><th style="width:52%">它是什么</th><th style="width:28%">谁改它</th></tr>
 <tr><td>engine\</td><td>生成器：数据 → HTML → PDF → 两道门</td><td>开发者</td></tr>
@@ -176,7 +197,12 @@
 
 <section class="sec">
 <h2><span class="no">2</span><span class="zh">三道门各查什么</span><span class="en">What the Three Gates Check</span></h2>
-<p class="lec"><b>讲法。</b>三道门是三种不同性质的检查：内容有没有、版式对不对、图有没有破（判据实现见 `tools\print\audit_lesson.py`，§2）。任何一门红，都不许出货。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>三道门是三种不同性质的检查：内容有没有、版式对不对、图有没有破（判据实现见 `tools\print\audit_lesson.py`，§2）。任何一门红，都不许出货。</p>
+<ul class="lec-points">
+<li>三道门：内容 / 版式 / 图<span class="lp-src">· §2</span></li>
+<li>任何一门红都不许出货<span class="lp-src">· §2</span></li>
+</ul>
+</div>
 <table>
 <tr><th style="width:20%">门</th><th style="width:52%">查什么</th><th style="width:28%">红了怎么办</th></tr>
 <tr><td>内容门（content gate）</td><td>每节是否有代码/例题；术语首次出现是否附英文</td><td>补内容，不改判据</td></tr>
@@ -190,7 +216,12 @@
 
 <section class="sec">
 <h2><span class="no">3</span><span class="zh">自己跑一遍</span><span class="en">Run It Yourself</span></h2>
-<p class="lec"><b>讲法。</b>这一节只有一件事：动手。改一个字，重新生成，看着它变。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>这一节只有一件事：动手。改一个字，重新生成，看着它变。</p>
+<ul class="lec-points">
+<li>改一个字，重新生成<span class="lp-src">· §3</span></li>
+<li>看 PDF 里哪里真的变了<span class="lp-src">· §3</span></li>
+</ul>
+</div>
 <pre class="code"><span class="cap">第一次跑会给 10–20 秒；之后同一份数据再跑仍然要全量重建</span>$env:PLUMA_COURSE='DEMO'
 python engine\_make.py D01
 # 然后打开 DEMO\01_讲义\D01_一份讲义是怎么出来的_讲义.pdf</pre>
@@ -200,7 +231,12 @@ python engine\_make.py D01
 
 <section class="sec">
 <h2><span class="no">4</span><span class="zh">本讲小结</span><span class="en">Takeaways</span></h2>
-<p class="lec"><b>讲法。</b>收口用一张表：每条都配一个能自己验的动作，不写虚无的话。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>收口用一张表：每条都配一个能自己验的动作，不写虚无的话。</p>
+<ul class="lec-points">
+<li>四组收口：流水线 / 数据在哪 / 谁拦 / 怎么切课<span class="lp-src">· §4</span></li>
+<li>每条配一个能自查的动作<span class="lp-src">· §4</span></li>
+</ul>
+</div>
 <table>
 <tr><th style="width:24%">记住什么</th><th style="width:48%">一句话</th><th style="width:28%">怎么自查</th></tr>
 <tr><td>流水线</td><td>数据 → HTML → PDF → 三道门</td><td>改一个字再跑 `_make.py`</td></tr>
@@ -213,7 +249,12 @@ python engine\_make.py D01
 
 <section class="sec">
 <h2><span class="no">5</span><span class="zh">自测</span><span class="en">Self-check</span></h2>
-<p class="lec"><b>讲法。</b>四题都是「你要去哪儿改、改完看哪个输出」，不考背诵。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>四题都是「你要去哪儿改、改完看哪个输出」，不考背诵。</p>
+<ul class="lec-points">
+<li>四题都问「改哪里、看哪个输出」<span class="lp-src">· §5</span></li>
+<li>答案末尾回看对应节号<span class="lp-src">· §5</span></li>
+</ul>
+</div>
 
 <div class="q"><b>Q1.</b> 想让某一节多一段代码，改哪个文件？</div>
 <div class="ans">答：`<课程>\_lessons\<讲号>.py` 里那个节的 `body`，加一条 `("code", 语言, 代码, 说明)`；不是改 HTML。回看 §1。</div>
@@ -230,7 +271,8 @@ python engine\_make.py D01
 
 <section class="sec">
 <h2><span class="no">6</span><span class="zh">术语表</span><span class="en">Glossary</span></h2>
-<p class="lec"><b>讲法。</b>本讲出现的词，每个都标了英文——写代码、查文档都用得着。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>本讲出现的词，每个都标了英文——写代码、查文档都用得着。</p>
+</div>
 
 <table class="glossary">
   <colgroup><col style="width:20%"><col style="width:27%"><col style="width:15%"><col style="width:38%"></colgroup>
@@ -262,7 +304,8 @@ python engine\_make.py D01
 
 <section class="sec">
 <h2><span class="no">7</span><span class="zh">附录</span><span class="en">Appendix</span></h2>
-<p class="lec"><b>讲法。</b>一张命令速查 + 一组新手常见误解。</p>
+<div class="lec-wrap"><p class="lec"><b>章节引言：</b>一张命令速查 + 一组新手常见误解。</p>
+</div>
 
 <table class="sym">
 <tr><th>符号 / 缩写</th><th>读法·含义</th><th>出处</th></tr>

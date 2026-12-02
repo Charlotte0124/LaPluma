@@ -46,8 +46,17 @@ def fragments(lesson: dict) -> list[dict]:
     for s in lesson['sections']:
         head = '§%s %s（%s）' % (s['no'], s['zh'], s['en'])
         if s.get('lec'):
-            out.append({'sec': s['no'], 'title': s['zh'], 'kind': '讲法',
+            out.append({'sec': s['no'], 'title': s['zh'], 'kind': '章节引言',
                         'text': _flat(s['lec']), 'head': head})
+        if s.get('lec_points'):
+            pts = []
+            for p in s['lec_points']:
+                if isinstance(p, (list, tuple)):
+                    pts.append('%s（%s）' % (p[0], p[1]) if len(p) > 1 else str(p[0]))
+                else:
+                    pts.append(str(p))
+            out.append({'sec': s['no'], 'title': s['zh'], 'kind': '章节引言重点',
+                        'text': _flat('；'.join(pts)), 'head': head})
         for b in s['body']:
             kind, text = b[0], ''
             if kind == 'p':

@@ -437,9 +437,18 @@ CSS = """
   @page{size:A4; margin:15mm 16mm 16mm}
   h2,h3{break-after:avoid}
   h2{break-before:page}
-  .lec{margin:3.4mm 0; padding:2mm 0 2mm 4mm; border-left:2px solid var(--line);
-       color:var(--text); font-size:10.3pt}
+  /* 2026-12-03 用户：每节开头那块不用旧名了，改叫「章节引言」：
+     先用一小段说清这一节讲什么，再列 2–4 条本节重点，每条带出处。 */
+  .lec-wrap{margin:3.4mm 0; padding:2mm 0 2mm 4mm; border-left:2px solid var(--line)}
+  .lec{margin:0; color:var(--text); font-size:10.3pt}
   .lec b:first-child{color:var(--amber)}
+  /* 列点用两列，避免三条重点把一节推到第二页；每条前面一个琥珀点。 */
+  .lec-points{margin:1.2mm 0 0; padding:0; list-style:none; display:grid;
+              grid-template-columns:1fr 1fr; gap:0.7mm 4mm; color:var(--text);
+              font-size:9.2pt; line-height:1.55}
+  .lec-points li{position:relative; padding-left:3.5mm}
+  .lec-points li::before{content:"·"; position:absolute; left:0; color:var(--amber); font-weight:700}
+  .lec-points .lp-src{color:var(--dim); font-size:8pt; margin-left:1.5mm}
   .pb{break-before:page}
   p,li{break-inside:avoid}
   section.sec{break-inside:avoid}
@@ -519,9 +528,11 @@ CSS = """
   figure img{display:block; margin:0 auto; width:auto; max-width:100%; max-height:66mm;
              border:1px solid var(--line); border-radius:8px; background:#fff}
   figcaption{color:var(--mute); font-size:8.6pt; margin-top:1.6mm; text-align:center}
-  table:not(.sym){width:100%; border-collapse:collapse; margin:3mm 0; font-size:9.2pt;
+  table:not(.sym){width:100%; border-collapse:collapse; margin:2.4mm 0; font-size:9pt;
                   table-layout:fixed}
-  table:not(.sym) th,table:not(.sym) td{border:1px solid var(--line); padding:1.8mm 2.2mm;
+  /* 2026-12-03：章节引言加了列点后，§3 的 12 行表把例题挤到下一页（版式门量到 p7 从正文
+     中间开始）。表本身不删内容，只把行内边距从 1.8mm 收到 1.0mm，给同页留出例题的位置。 */
+  table:not(.sym) th,table:not(.sym) td{border:1px solid var(--line); padding:1mm 2.2mm;
                   text-align:left; vertical-align:top; overflow-wrap:anywhere}
   table:not(.sym) th{background:var(--card); color:var(--dim); font-weight:600}
   thead{display:table-header-group}
@@ -594,16 +605,16 @@ def render_block(b):
 
 # ── 语言档（2026-11-18）────────────────────────────────────────────────────────
 # 「全中」= 正文中文 + 术语每节首次附英文（原有口径）；「全英」= 正文英文 + 专有名称中文。
-# 固定件（目录 / 术语表 / 附录 / 自测 / 讲法）也按这一档切换，否则英文正文里会夹中文标题。
+# 固定件（目录 / 术语表 / 附录 / 自测 / 章节引言）也按这一档切换，否则英文正文里会夹中文标题。
 # 2026-11-21（R114，用户「CO2（二氧化碳）而不是直接取代」）：全英档的固定件跟正文口径一致——
 #   英文在前、中文原名在后。封面主标题用 en、中文原名降到副行；术语表第一列 English、第二列「中文原名」；
-#   讲法 / 目录 / 附录 / 自测同样先英文后中文。正文里每个专有名称首次出现写「English（中文）」。
+#   章节引言 / 目录 / 附录 / 自测同样先英文后中文。正文里每个专有名称首次出现写「English（中文）」。
 LABELS = {
-    "zh": {"lec": "讲法。", "toc": "目录", "toc_sub": "CONTENTS",
+    "zh": {"lec": "章节引言：", "toc": "目录", "toc_sub": "CONTENTS",
            "gloss": ["中文", "English", "页码", "备注"],
            "sym": ["符号 / 缩写", "读法·含义", "出处"],
            "myths": "常见误解"},
-    "en": {"lec": "How to use. ", "toc": "Contents", "toc_sub": "",
+    "en": {"lec": "Chapter overview: ", "toc": "Contents", "toc_sub": "",
            "gloss": ["English", "中文原名", "Page", "Note"],
            "sym": ["Symbol / Abbreviation", "Meaning", "Source"],
            "myths": "Common misconceptions"},
@@ -612,6 +623,32 @@ LABELS = {
 
 def _lang_of(lesson: dict) -> str:
     return "en" if str(lesson.get("lang") or "zh").lower().startswith("en") else "zh"
+
+
+def _lec_html(lab: dict, obj: dict) -> str:
+    """章节引言：一小段「这一节讲什么」+ 可选 2–4 条重点（每条带出处）。
+
+    数据里 lec 仍是字符串（向后兼容、_ask 切段与内容门都按它判），
+    lec_points 是新增的可选列点：排成 [("重点", "课件 p.N"), ...]。
+    没有列点的旧讲义只渲染引言段，不编造重点。
+    """
+    txt = obj.get('lec')
+    if not txt:
+        return ''
+    pts = obj.get('lec_points') or []
+    out = ['<div class="lec-wrap"><p class="lec"><b>%s</b>%s</p>' % (lab['lec'], txt)]
+    if pts:
+        out.append('<ul class="lec-points">')
+        for p in pts:
+            if isinstance(p, (list, tuple)):
+                t = p[0] if p else ''
+                src = p[1] if len(p) > 1 else ''
+            else:
+                t, src = str(p), ''
+            out.append('<li>%s%s</li>' % (t, ('<span class="lp-src">· %s</span>' % src) if src else ''))
+        out.append('</ul>')
+    out.append('</div>')
+    return '\n'.join(out) + '\n'
 
 
 def build(lesson: dict) -> str:
@@ -665,7 +702,7 @@ def build(lesson: dict) -> str:
     # 正文章节
     for s in L['sections']:
         body = '\n'.join(render_block(b) for b in s['body'])
-        lec = ('<p class="lec"><b>%s</b>%s</p>\n' % (lab['lec'], s['lec'])) if s.get('lec') else ''
+        lec = _lec_html(lab, s)
         main, sub = head_of(s)
         out.append('<section class="sec">\n'
                    '<h2><span class="no">%s</span><span class="zh">%s</span><span class="en">%s</span></h2>\n'
@@ -679,9 +716,7 @@ def build(lesson: dict) -> str:
     sm_main, sm_sub = head_of(sm)
     out.append('<section class="sec">\n<h2><span class="no">%s</span><span class="zh">%s</span><span class="en">%s</span></h2>\n'
                '%s<table>\n<tr>%s</tr>\n%s\n</table>\n<p>%s</p>\n</section>'
-               % (sm['no'], sm_main, sm_sub,
-                  ('<p class="lec"><b>%s</b>%s</p>\n' % (lab['lec'], sm['lec'])) if sm.get('lec') else '',
-                  th, rows, sm['tail']))
+               % (sm['no'], sm_main, sm_sub, _lec_html(lab, sm), th, rows, sm['tail']))
 
     # 自测
     q = L['quiz']
@@ -692,8 +727,8 @@ def build(lesson: dict) -> str:
         body.append('<div class="q"><b>Q%d.</b> %s</div>\n<div class="ans">%s</div>' % (i, qq, aa))
     q_main, q_sub = head_of(q)
     out.append('<section class="sec">\n<h2><span class="no">%s</span><span class="zh">%s</span><span class="en">%s</span></h2>\n'
-               '<p class="lec"><b>%s</b>%s</p>\n\n%s\n</section>'
-               % (q['no'], q_main, q_sub, lab['lec'], q['lec'], '\n\n'.join(body)))
+               '%s\n%s\n</section>'
+               % (q['no'], q_main, q_sub, _lec_html(lab, q), '\n\n'.join(body)))
 
     # 术语表（全英档把 English 放第一列）
     g = L['glossary']
@@ -703,13 +738,13 @@ def build(lesson: dict) -> str:
     g_main, g_sub = head_of(g)
     gh = lab['gloss']
     out.append('<section class="sec">\n<h2><span class="no">%s</span><span class="zh">%s</span><span class="en">%s</span></h2>\n'
-               '<p class="lec"><b>%s</b>%s</p>\n\n'
+               '%s\n'
                '<table class="glossary">\n'
                '  <colgroup><col style="width:20%%"><col style="width:27%%">'
                '<col style="width:15%%"><col style="width:38%%"></colgroup>\n'
                '  <thead><tr><th>%s</th><th>%s</th><th>%s</th><th>%s</th></tr></thead>\n'
                '  <tbody>\n%s\n  </tbody>\n</table>\n</section>'
-               % (g['no'], g_main, g_sub, lab['lec'], g['lec'],
+               % (g['no'], g_main, g_sub, _lec_html(lab, g),
                   gh[0], gh[1], gh[2], gh[3], grows))
 
     # 附录
@@ -719,10 +754,10 @@ def build(lesson: dict) -> str:
     a_main, a_sub = head_of(a)
     sy = lab['sym']
     out.append('<section class="sec">\n<h2><span class="no">%s</span><span class="zh">%s</span><span class="en">%s</span></h2>\n'
-               '<p class="lec"><b>%s</b>%s</p>\n\n'
+               '%s\n'
                '<table class="sym">\n<tr><th>%s</th><th>%s</th><th>%s</th></tr>\n%s\n</table>\n\n'
                '<h3>%s</h3>\n<ol>\n%s\n</ol>\n</section>'
-               % (a['no'], a_main, a_sub, lab['lec'], a['lec'],
+               % (a['no'], a_main, a_sub, _lec_html(lab, a),
                   sy[0], sy[1], sy[2], srows, a.get('myths_title') or lab['myths'], myths))
 
     out.append('\n</body>\n</html>\n')

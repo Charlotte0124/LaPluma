@@ -115,7 +115,7 @@ CITE_TH = {
 }
 # 这些节不强求定位标注（目录 / 导读 / 自测 / 术语表 本身不是「知识点」）
 LOC_SKIP = ("目录", "本讲导读", "术语表", "自测", "练习", "小结")
-# 这些节不强求「讲法」段（都是固定件或纯工具页；2026-11-16 用户要求概念节必须有讲法）
+# 这些节不强求「章节引言」段（都是固定件或纯工具页；2026-11-16 用户要求概念节必须有引言）
 LEC_SKIP = ("目录", "本讲导读", "术语表", "自测", "练习", "小结", "附录", "符号速查")
 
 from html import unescape as _unescape
@@ -270,7 +270,7 @@ def cite_verify(src: str, pdf: str = "", course: str = "", th: dict = None) -> d
       skipped 是 {原因: 处数}（跨语言且可比词不足 / 引文太短 / 原件该页没有文字 / …）。
     口径（阈值见 CITE_TH）：
       · 词按「这个词在这份课件里有多稀罕」加权（IDF），分母只算课件里真出现过的词
-        ——模型自己加的讲法用词本来就不在课件里，算进分母会让每一页都低分；
+        ——模型自己加的章节引言用词本来就不在课件里，算进分母会让每一页都低分；
       · 所标页重合 < cover_min 且最高分页 ≥ best_min 且两者差 ≥ gap → 疑似标错，建议核对最高分页；
       · 引文与那一页语言不同时，只用引文里保留的原语言词（术语首次附英那几个词）比；
         连这几个词都不够 → 记「没查」，不冒充查过；
@@ -542,7 +542,7 @@ def content_audit(path: str, draft: bool = False) -> dict:
     if no_loc:
         fails.append("这些节没有任何定位标注（页码/§/时间戳/行号）：" + "、".join(no_loc[:5]))
 
-    # 5b 每个概念节都要有「讲法」段（用户 2026-11-16：讲义不能只是 PPT 要点）
+    # 5b 每个概念节都要有「章节引言」段（用户 2026-11-16：讲义不能只是 PPT 要点；2026-12-03 改叫章节引言）
     no_lec = []
     lec_skip = LEC_SKIP + (("Contents", "Read Me First", "Glossary", "Self-check",
                             "Practice", "Takeaways", "Appendix") if is_en else ())
@@ -554,7 +554,20 @@ def content_audit(path: str, draft: bool = False) -> dict:
         if 'class="lec"' not in sec.split('<h3>')[0] and 'class="lec"' not in sec:
             no_lec.append(title)
     if no_lec:
-        fails.append("这些概念节没有「讲法」段（<p class=\"lec\">）：" + "、".join(no_lec[:5]))
+        fails.append("这些概念节没有「章节引言」段（<p class=\"lec\">）：" + "、".join(no_lec[:5]))
+
+    # 5b2 章节引言有列点更好（2026-12-03 用户：一小段 + 列点说本节重点）。
+    #     存量老讲没有 lec_points，先记 WARN，不拦出货；新写的讲应带上。
+    no_pts = []
+    for sec in secs:
+        m = re.search(r'<span class="zh">(.*?)</span>', sec, re.S)
+        title = strip_tags(m.group(1)).strip() if m else ""
+        if not title or any(k in title for k in lec_skip):
+            continue
+        if 'class="lec"' in sec and 'class="lec-points"' not in sec:
+            no_pts.append(title)
+    if no_pts:
+        warns.append("这些概念节的章节引言没有列点（lec_points）：" + "、".join(no_pts[:5]))
 
     # 5c 每节要有「代码 / 例题」（用户 2026-11-16 定：以代码、题目运算为主，理论为辅）
     #    现在记 WARN：存量 L02–L09 是老口径，返工完再转 FAIL；新写的讲必须每节至少一个。
