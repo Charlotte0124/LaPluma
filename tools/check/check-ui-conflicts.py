@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import glob
 import os
 import subprocess
 import sys
@@ -18,6 +19,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PORT = 8896
 BASE = "http://127.0.0.1:%d" % PORT
 PDF = "DEMO/01_讲义/D01_一份讲义是怎么出来的_讲义.pdf"
+
+
+def _edge_path() -> str:
+    r"""本机 Edge 可能装在 EdgeCore\<版本>\ 下（Playwright 的 channel=msedge 只认标准路径）。"""
+    for c in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
+        if os.path.isfile(c):
+            return c
+    for c in sorted(glob.glob(r"C:\Program Files (x86)\Microsoft\EdgeCore\*\msedge.exe"), reverse=True):
+        if os.path.isfile(c):
+            return c
+    return ""
 
 
 def wait_up(secs=25.0) -> bool:
@@ -44,7 +57,9 @@ def main() -> int:
             print("[红] 服务没起来")
             return 1
         with sync_playwright() as p:
-            br = p.chromium.launch(channel="msedge", headless=True)
+            _edge = _edge_path()
+            br = (p.chromium.launch(executable_path=_edge, headless=True) if _edge
+                  else p.chromium.launch(channel="msedge", headless=True))
             for label, action in (
                 ("全屏 → 点导航", "fullscreen_nav"),
                 ("全屏 → Esc", "fullscreen_esc"),
