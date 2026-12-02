@@ -341,7 +341,7 @@ def check(root):
         and ".read-card[hidden]{display:none}" in idx                  # display:flex 会顶掉 [hidden]
         and "if(typeof showReadPage === 'function' && !RD.doc) showReadPage();" in idx
         and 'id="sideList" hidden' in idx
-        and "const PANEL_KEYS = ['notes', 'trans', 'chat', 'list'];" in idx
+        and "const PANEL_KEYS = ['notes', 'trans', 'chat', 'list', 'ann'];" in idx
         and "list: 'sideList'" in idx and "list: '列表'" in idx
         and "function renderSideList()" in idx
         and "只列这门课" in idx

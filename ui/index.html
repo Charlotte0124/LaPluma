@@ -13,6 +13,7 @@
   --ok:#2f7d4f; --red:#C8202C;
   --cite-ink:#2f5d8a; --cite-bg:#eef4fa; --cite-line:#c9d8e6;
   --page:#fff; --page-ink:#171714; --page-sub:#6c6a63;
+  --ann:#b07d1f; --ann-soft:rgba(176,125,31,.10); --ann-line:rgba(176,125,31,.55);
   --reader-bg:#eceae6; --shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.05);
   --sheet-shadow:0 2px 6px rgba(0,0,0,.08),0 18px 40px rgba(0,0,0,.10);
 }
@@ -23,6 +24,7 @@ html[data-theme="dark"]{
   --ok:#57b87c; --red:#e2565c;
   --cite-ink:#8fb8dd; --cite-bg:#1b2530; --cite-line:#2f4358;
   --page:#141413; --page-ink:#e6e4de; --page-sub:#9c9992;
+  --ann:#d0a04a; --ann-soft:rgba(208,160,74,.15); --ann-line:rgba(208,160,74,.60);
   --reader-bg:#0d0d0c; --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
   --sheet-shadow:0 2px 8px rgba(0,0,0,.5),0 20px 46px rgba(0,0,0,.55);
 }
@@ -471,9 +473,9 @@ body.col-resizing{cursor:ew-resize;user-select:none}
    所以显式写一条；不然 JS 里设 hidden=true 也照样显示，图1 那张空卡片就是这么冒出来的。 */
 .read-card[hidden]{display:none}
 /* 2026-11-21 用户第七/八条：翻译要像笔记一样从右侧切出来，不挡阅读；点「记笔记」也要弹出侧栏。 */
-.side-tabs{display:flex;gap:6px;margin:0 0 10px}
+.side-tabs{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap;row-gap:4px}
 .side-tabs .stab{border:1px solid var(--line);background:transparent;color:var(--faint);
-  border-radius:8px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer}
+  border-radius:8px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .side-tabs .stab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .nhead{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 .nhead h5{margin:0;font-size:12.5px;font-weight:600}
@@ -763,6 +765,78 @@ html,body{background:var(--bg)}
   border:1px solid var(--line);border-radius:999px;padding:0 5px}
 #sideList .ls-empty{font-size:11.5px;color:var(--faint);line-height:1.8;padding:6px 2px}
 #sideList .hint{border-top:1px solid var(--line2);padding-top:7px;margin:6px 0 0}
+/* 2026-12-03 用户定：阅读侧栏第五个页签「注释」——与笔记 / 翻译 / 会话 / 列表同一套四角停靠。
+   · 一个词一条，按「这一份讲义里首次带括号出现的页」分组；
+   · P.N 用虚线分割，翻到哪页列表就滚到哪段；
+   · 点卡片 = 点正文里的虚线下划线（同一个弹窗）。 */
+#sideAnn{display:flex;flex-direction:column;min-height:0;flex:1;gap:0}
+#sideAnn[hidden]{display:none}
+#sideAnn .ahd{display:flex;align-items:baseline;gap:7px;margin:0 0 8px;min-width:0}
+#sideAnn .ahd h5{margin:0;font-size:12.5px;font-weight:600;white-space:nowrap}
+#sideAnn .ahd .cnt{font-size:10.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sideAnn .ahd .cur{margin-left:auto;flex:0 0 auto;font-size:9.5px;color:var(--ann);
+  border:1px solid var(--ann-line);border-radius:999px;padding:0 6px;background:var(--ann-soft)}
+#sideAnn .ahd .cur[hidden]{display:none}
+#sideAnn .asearch{position:relative;margin:0 0 8px}
+#sideAnn .asearch input{width:100%;border:1px solid var(--line);background:var(--card2);color:var(--ink);
+  border-radius:8px;padding:6px 26px 6px 26px;font:inherit;font-size:11.5px;outline:none}
+#sideAnn .asearch input:focus{border-color:var(--ink);background:var(--card)}
+#sideAnn .asearch input::placeholder{color:var(--faint)}
+#sideAnn .asearch .ic{position:absolute;left:8px;top:5px;color:var(--faint);font-size:12px;pointer-events:none}
+#sideAnn .asearch .x{position:absolute;right:4px;top:3px;border:0;background:transparent;color:var(--faint);
+  font-size:14px;line-height:1;padding:2px 4px}
+#sideAnn .asearch .x[hidden]{display:none}
+#sideAnn .asearch .x:hover{color:var(--ink)}
+#sideAnn .alist{flex:1;min-height:0;overflow:auto;padding-right:2px;scrollbar-gutter:stable;overscroll-behavior:contain}
+#sideAnn .pdiv{display:flex;align-items:center;gap:6px;margin:8px 0 6px;color:var(--faint);font-size:9.5px;letter-spacing:.06em}
+#sideAnn .pdiv .l{flex:1;height:1px;border-top:1px dashed var(--line)}
+#sideAnn .pdiv .t{font-family:Consolas,"Cascadia Mono",monospace;color:var(--sub);font-size:10px}
+#sideAnn .pdiv.now .t{color:var(--ann);font-weight:700}
+#sideAnn .pdiv .tag{display:none;font-size:9px;color:var(--ann);border:1px solid var(--ann-line);border-radius:999px;
+  padding:0 5px;background:var(--ann-soft);white-space:nowrap}
+#sideAnn .pdiv.now .tag{display:inline}
+#sideAnn .acard{border:1px solid var(--line2);border-left:2px solid var(--line);border-radius:8px;padding:7px 9px;
+  font-size:12px;line-height:1.6;background:var(--card2);cursor:pointer;margin:0 0 7px;
+  transition:border-color .16s,background .16s,box-shadow .16s;min-width:0}
+#sideAnn .acard:hover{border-color:var(--sub);border-left-color:var(--ann);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+#sideAnn .acard.on{border-color:var(--ann-line);border-left-color:var(--ann);background:var(--card)}
+#sideAnn .acard .t{display:flex;align-items:baseline;gap:5px;min-width:0}
+#sideAnn .acard .t b{font-size:11.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sideAnn .acard .t small{font-family:"Segoe UI",sans-serif;font-size:9.5px;color:var(--faint);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#sideAnn .acard .t .pg{margin-left:auto;flex:0 0 auto;font-size:9px;color:var(--faint);font-family:Consolas,monospace}
+#sideAnn .acard .d{font-size:10.8px;color:var(--sub);line-height:1.55;margin-top:2px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#sideAnn .acard .w{font-size:9.5px;color:var(--faint);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sideAnn .aempty{font-size:11.5px;color:var(--faint);line-height:1.8;padding:6px 2px}
+#sideAnn .afoot{border-top:1px solid var(--line2);padding-top:7px;margin-top:6px;font-size:9.5px;
+  color:var(--faint);line-height:1.5}
+/* 下划线不改 left/top/宽度/字号（W3 文字层对位判据量的就是这些）。
+   文字层的 span 常常一整行，所以不在 span 上画背景：另起一层 #annhl，
+   只按 Range.getClientRects() 的每一段画一条虚线；span 只加 cursor。 */
+#pdftext span.anncur{cursor:pointer}
+#annhl{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#annhl i{position:absolute;background:var(--ann-soft);border-bottom:2px dashed var(--ann);
+  border-radius:1px;opacity:.95}
+/* 注释弹窗：挂在 #pdfwrap 里（position:relative），跟着页面坐标走，不挡滚动条 */
+#annPop{position:absolute;z-index:8;width:340px;max-width:calc(100% - 12px);background:var(--card);
+  border:1px solid var(--line);border-radius:11px;box-shadow:0 16px 40px rgba(0,0,0,.20);padding:0;
+  animation:pop .14s ease}
+#annPop .ah{display:flex;align-items:flex-start;gap:8px;padding:11px 13px 7px}
+#annPop .ah .annterm{font-size:13.5px;font-weight:700;line-height:1.45;min-width:0;word-break:break-word}
+#annPop .ah .kind{flex:0 0 auto;font-size:9px;color:var(--ann);border:1px solid var(--ann-line);
+  border-radius:999px;padding:1px 6px;background:var(--ann-soft)}
+#annPop .ah .x{margin-left:auto;flex:0 0 auto;border:0;background:transparent;color:var(--faint);
+  font-size:14px;line-height:1;padding:0 1px}
+#annPop .ah .x:hover{color:var(--ink)}
+#annPop .ab{padding:0 13px 9px;font-size:12px;line-height:1.7;color:var(--sub)}
+#annPop .af{display:flex;align-items:center;gap:6px;padding:7px 13px;border-top:1px solid var(--line2);
+  background:var(--card2);font-size:10px;color:var(--faint)}
+#annPop .af .cite{color:var(--cite-ink);background:var(--cite-bg);border:1px solid var(--cite-line);
+  border-radius:5px;padding:0 5px;font-size:9.5px;white-space:nowrap}
+#annPop .af .pin{margin-left:auto;white-space:nowrap}
+@media (max-width: 520px){#annPop{width:calc(100vw - 24px)}}
+
 .nitem .m{display:flex;gap:8px;font-size:11px;color:var(--faint);font-family:Consolas,monospace;margin-bottom:4px;border:0;padding:0}
 /* 2026-11-22：列表里带出这条笔记引用的原文（灰、小字），一眼看出它是拿哪段话起的 */
 .nitem .nq{font-size:11.5px;line-height:1.6;color:var(--faint);background:var(--card2);border-radius:6px;
@@ -1337,6 +1411,14 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
             <div class="ls-body" id="lsBody"></div>
             <p class="hint" id="lsTip" hidden>点一行换读这份，回到第 1 页。原件里的 docx / pptx 读不了，所以只列 PDF。</p>
           </div>
+          <!-- 2026-12-03 用户定：第五个页签「注释」——一个词一条，按 P.N 虚线分段，跟随当前页；
+               点卡片 = 点正文里的虚线下划线（同一个弹窗）。 -->
+          <div id="sideAnn" hidden>
+            <div class="ahd"><h5>本讲注释</h5><span class="cnt" id="annCount">—</span><span class="cur" id="annCur" hidden></span></div>
+            <div class="asearch"><span class="ic">⌕</span><input id="annQ" type="text" placeholder="搜索术语、英文或解释…" autocomplete="off"><button class="x" id="annQx" title="清空搜索" hidden>×</button></div>
+            <div class="alist" id="annList"><div class="aempty">打开一份讲义后，这里按页列出术语注释。</div></div>
+            <div class="afoot" id="annFoot">按页分段；翻到哪页就滚到哪段。点卡片 = 点正文里的虚线下划线。</div>
+          </div>
           </div>
           </div>
           <div class="side dock" data-slot="rb" hidden>
@@ -1474,6 +1556,9 @@ let B = {}, MODE='local', FORM='single', LANG='zh', TAB='all', Q=[], MODEL='deep
 let CHAT = { code:null, title:'', lessons:[], files:[], messages:[], updated:'', lens:new Set(), sel:new Set() };
 let DRAGGED = null;
 const RD = { doc:null, rel:'', name:'', code:null, page:1, zoom:1, notes:[], busy:false };
+/* 2026-12-03：术语注释状态。hits 只装当前页的命中区间（按下标判点击，和「课件 p.N」同一套办法）。 */
+const ANN = { ok:false, loaded:false, items:[], pages:0, q:'', err:'', hits:[], cur:null, pinned:false,
+              hoverT:0, hoverKey:'', hideT:0 };
 /* 2026-11-29 L44：右侧「原件」对照面板自己的状态（页码、缩放与讲义完全分开）。
    比例与收起状态记在 localStorage；页码不记，换讲次回第 1 页。 */
 const OD = { doc:null, rel:'', name:'', page:1, zoom:0.9, busy:false, same:false, loading:false };
@@ -2911,6 +2996,10 @@ async function openReader(rel, name, code, goPage){
     // 笔记引用高亮那一层必须跟着重建，否则 paintHL 找不到 #pdfhl（2026-11-23 实测踩到）
     $('#readerBox').innerHTML = '<div id="pdfwrap"><canvas id="pdfcanvas"></canvas><div id="pdfhl"></div><div id="pdftext"></div></div>';
     RD.page = Math.min(Math.max(1, RD.page), RD.doc.numPages);
+    // 2026-12-03：术语注释跟这一份讲义走；先取注释再画第一页，第一页就有下划线
+    ANN.loaded = false; ANN.ok = false; ANN.items = []; ANN.pages = 0;
+    ANN.hits = []; ANN.cur = null; ANN.pinned = false;
+    try{ await loadAnn(); }catch(_){ }
     await renderPdf();
     if(ORIG_OPEN && !OD.same) syncOrigForLesson().catch(() => { });
     else applySplit();
@@ -2970,6 +3059,7 @@ async function renderTextLayer(page, vp, lib){
         if(p && p.then) await p;
         box.dataset.tl = 'official';
         markCites();                 // 「课件 p.N」加指针提示（只加类名，不动几何）
+        markAnnotations();           // 术语注释的虚线也只加类名，不动几何
         return;
       }catch(e){ box.dataset.tl = 'official-fail'; }
     }
@@ -2999,6 +3089,7 @@ async function renderTextLayer(page, vp, lib){
     flush();
     box.appendChild(frag);
     markCites();
+    markAnnotations();
   }catch(e){ /* 没有文字层就留空，不影响看图 */ }
 }
 /* 2026-11-22：窗口尺寸变过之后重排一次（字号/留白都按当前宽度算过才对得上）
@@ -3105,6 +3196,10 @@ async function renderPdf(){
     $('#zVal').textContent = Math.round(RD.zoom*100) + '%';
     $('#curP').textContent = 'p.' + RD.page;
     if($('#curP3')) $('#curP3').textContent = 'p.' + RD.page;
+    // 2026-12-03：注释侧栏跟随页码。只有**页码真的变了**才收起旧弹窗——
+    // 侧栏开关 / 窗口缩放也会走 renderPdf，那时把刚弹出的卡片收掉就等于点不开。
+    if(ANN.cur && Number(ANN.cur.page) !== RD.page) annHide(true);
+    try{ annMarkPage(); annFollow(); }catch(_){ }
     if(DBG) console.log('[dbg] renderPdf done page', RD.page);
   }catch(e){
     console.warn(e); toast('这一页渲染失败：'+e);
@@ -3619,12 +3714,41 @@ const endSelect = e => {
   // 只看「这一次按下到松开有没有拖」：拖过就一定是选字（松手要保留选区），不跳；
   // pointercancel（手势被打断 / 触控滚走）也不跳，否则滑动阅读会误跳走。
   if(e.type === 'pointerup' && !g.moved && e.button === 0){
+    // 2026-12-03：先判术语注释，再判「课件 p.N」——两者都要求单击、不拖
+    const a = annAtPoint(e.clientX, e.clientY);
+    if(a){ annShow(a.item, a, true); return; }
     const p = citeAtPoint(e.clientX, e.clientY);
     if(p) jumpToCite(p);
   }
 };
 $('#readerBox').addEventListener('pointerup', endSelect);
 $('#readerBox').addEventListener('pointercancel', endSelect);
+/* 2026-12-03：术语注释的悬停。只对「这一页命中了的词」做 caretRangeFromPoint 判位；
+   拖选 / 已固定 / 指针在弹窗上都不出新的。 */
+$('#readerBox').addEventListener('pointermove', e => {
+  if(e.target.closest && e.target.closest('#annPop')) return;
+  if(selDrag || ANN.pinned) return;
+  if(!ANN.ok || !ANN.hits.length) return;
+  const hit = annAtPoint(e.clientX, e.clientY);
+  if(!hit){ if(ANN.cur) annHideSoon(); ANN.hoverKey = ''; return; }
+  const key = hit.item.zh + '|' + hit.item.en + '|' + hit.start;
+  if(key === ANN.hoverKey) return;
+  ANN.hoverKey = key;
+  clearTimeout(ANN.hoverT);
+  ANN.hoverT = setTimeout(() => { if(!selDrag) annShow(hit.item, hit, false); }, 170);
+});
+$('#readerBox').addEventListener('pointerleave', () => {
+  clearTimeout(ANN.hoverT); ANN.hoverKey = '';
+  if(!ANN.pinned) annHideSoon();
+});
+/* 点空白 / 点侧栏 / Esc 关掉常驻的注释卡；点正文里的另一个词由那一次单击自己替换。 */
+document.addEventListener('pointerdown', e => {
+  if(e.target.closest && (e.target.closest('#annPop') || e.target.closest('#pdftext'))) return;
+  if(ANN.cur) annHide(true);
+}, true);
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && ANN.cur) annHide(true);
+});
 /* 2026-11-23 用户：「没有那种点击空白处可以取消选中的」——点到文字层以外（页面背景、
    笔记列表、上面那条工具栏）就把选区清掉，不必再去拖别的字。右键不清（要留着给菜单用）。 */
 document.addEventListener('pointerdown', e => {
@@ -3711,13 +3835,13 @@ function exitReaderFullscreen(){
    · 每侧一列，上下两格：左上 / 左下 / 右上 / 右下；每格一叠页签，面板搬家不复制；
    · 侧栏宽度可拖（260–560），上下比例可拖（25–75），都记在 localStorage；
    · 打开 / 拉宽侧栏时窗口同步加宽，讲义列宽度不变（到屏幕工作区边为止）。 */
-const PANEL_KEYS = ['notes', 'trans', 'chat', 'list'];
-const PANEL_IDS = { notes: 'sideNotes', trans: 'sideTrans', chat: 'sideChat', list: 'sideList' };
-const PANEL_NAMES = { notes: '笔记', trans: '翻译', chat: '会话', list: '列表' };
+const PANEL_KEYS = ['notes', 'trans', 'chat', 'list', 'ann'];
+const PANEL_IDS = { notes: 'sideNotes', trans: 'sideTrans', chat: 'sideChat', list: 'sideList', ann: 'sideAnn' };
+const PANEL_NAMES = { notes: '笔记', trans: '翻译', chat: '会话', list: '列表', ann: '注释' };
 const SLOTS = ['lt', 'lb', 'rt', 'rb'];
 const SLOT_SIDE = { lt: 'left', lb: 'left', rt: 'right', rb: 'right' };
 const SIDE_W_MIN = 260, SIDE_W_MAX = 560;
-let SIDE_DOCK = { notes: 'rt', trans: 'rt', chat: 'rt', list: 'rt' };
+let SIDE_DOCK = { notes: 'rt', trans: 'rt', chat: 'rt', list: 'rt', ann: 'rt' };
 let SIDE_ACTIVE = { lt: 'notes', lb: 'notes', rt: 'notes', rb: 'notes' };
 let SIDE_W = { left: 300, right: 300 };
 let SIDE_SPLIT = { left: 50, right: 50 };
@@ -3811,6 +3935,11 @@ function renderDockTabs(slot){
       const n = document.createElement('span');
       n.id = 'nCount';
       n.textContent = String((RD.notes || []).length);
+      b.appendChild(n);
+    } else if(k === 'ann' && ANN.loaded){
+      const n = document.createElement('span');
+      n.id = 'aCount';
+      n.textContent = ANN.items.length ? String(ANN.items.length) : '';
       b.appendChild(n);
     }
     b.onclick = () => sideTab(k);
@@ -3927,6 +4056,329 @@ function renderSideList(){
   });
   if($('#lsTip')) $('#lsTip').hidden = !h.startsWith('<div class="ls-grp"');
 }
+/* ================= 2026-12-03：讲义术语注释 =================
+   用户口径（2026-12-03）：
+     · 正文保留「中文（English）」/「English（中文）」，打印稿不变；
+     · 每份讲义里，每个词**首次出现**那一处加琥珀色虚线；不是每个词每次出现都加；
+     · 侧栏第五个页签「注释」：一个词一条，按 P.N 虚线分段，翻到哪页滚到哪段，可搜；
+     · 点卡片 = 点正文里的虚线，弹同一个注释卡；卡片颜色随主题。
+   数据来自 GET /api/annotations（服务端按术语表 + 这份 PDF 的页序算首次出现页）。 */
+function annText(it){
+  return (it.form === 'en') ? (it.en + '（' + it.zh + '）') : (it.zh + '（' + it.en + '）');
+}
+function annFiltered(){
+  const q = String(ANN.q || '').trim().toLowerCase();
+  if(!q) return ANN.items.slice();
+  return ANN.items.filter(it =>
+    (it.zh + ' ' + it.en + ' ' + it.note + ' ' + it.where).toLowerCase().includes(q));
+}
+function annMarkPage(){
+  const list = $('#annList'); if(!list) return;
+  list.querySelectorAll('.pdiv').forEach(g => g.classList.toggle('now', Number(g.dataset.p) === RD.page));
+  const view = ANN.view || [];
+  list.querySelectorAll('.acard').forEach(c => {
+    const it = view[Number(c.dataset.i)];
+    c.classList.toggle('on', !!(ANN.cur && it && it.zh === ANN.cur.zh && it.en === ANN.cur.en));
+  });
+  const cur = $('#annCur');
+  if(cur){
+    const on = !!(ANN.ok && ANN.items.length);
+    cur.hidden = !on;
+    if(on) cur.textContent = '跟随 P.' + RD.page;
+  }
+}
+function renderAnn(){
+  const list = $('#annList'); if(!list) return;
+  ANN.view = annFiltered();
+  const cnt = $('#annCount');
+  if(cnt) cnt.textContent = ANN.ok ? (ANN.items.length + ' 个词 · ' + ANN.pages + ' 页') : '—';
+  if(!ANN.loaded){
+    list.innerHTML = '<div class="aempty">正在读这一讲的术语表…</div>';
+    annMarkPage(); return;
+  }
+  if(!ANN.ok){
+    list.innerHTML = '<div class="aempty">' + esc(ANN.err || '这份 PDF 没有术语注释') + '</div>' +
+      '<div class="aempty" style="padding-top:0">只有「羽毛笔生成的讲义」才带术语表；原件 PDF 与合订本不接这一页。</div>';
+    annMarkPage(); return;
+  }
+  if(!ANN.items.length){
+    list.innerHTML = '<div class="aempty">这一讲没有可对照的术语注释：术语表为空，或正文没用到术语。</div>';
+    annMarkPage(); return;
+  }
+  if(!ANN.view.length){
+    list.innerHTML = '<div class="aempty">没有匹配「' + esc(ANN.q) + '」的注释。</div>';
+    annMarkPage(); return;
+  }
+  let h = '', last = 0;
+  ANN.view.forEach((it, i) => {
+    if(it.page !== last){
+      last = it.page;
+      h += '<div class="pdiv" data-p="' + it.page + '"><span class="l"></span><span class="t">P.' + it.page +
+        '</span><span class="tag">当前页</span><span class="l"></span></div>';
+    }
+    const zh = it.form === 'en' ? it.en : it.zh;
+    const en = it.form === 'en' ? it.zh : it.en;
+    h += '<div class="acard" data-i="' + i + '" data-p="' + it.page + '" title="' + esc(annText(it)) + '">' +
+      '<div class="t"><b>' + esc(zh) + '</b><small>（' + esc(en) + '）</small><span class="pg">P.' + it.page + '</span></div>' +
+      '<div class="d">' + esc(it.note || '（术语表没写解释）') + '</div>' +
+      '<div class="w">' + esc(it.where || '') + '</div></div>';
+  });
+  list.innerHTML = h;
+  list.querySelectorAll('.acard').forEach(el => {
+    el.onclick = () => annJump(ANN.view[Number(el.dataset.i)]);
+  });
+  annMarkPage();
+}
+function annFollow(){
+  const list = $('#annList'); if(!list || !ANN.ok || !ANN.items.length) return;
+  if(list.offsetParent === null) return;            // 面板没露出来就不滚
+  const divs = Array.from(list.querySelectorAll('.pdiv'));
+  if(!divs.length) return;
+  const target = divs.find(d => Number(d.dataset.p) >= RD.page) || divs[divs.length - 1];
+  const top = target.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - 3;
+  if(Math.abs(list.scrollTop - top) > 6) list.scrollTop = Math.max(0, top);
+}
+async function loadAnn(){
+  ANN.ok = false; ANN.loaded = false; ANN.items = []; ANN.pages = 0;
+  ANN.hits = []; ANN.cur = null; ANN.pinned = false; ANN.q = '';
+  ANN.err = ''; ANN.hoverKey = '';
+  if($('#annQ')) $('#annQ').value = '';
+  if($('#annQx')) $('#annQx').hidden = true;
+  renderAnn();
+  if(!RD.doc || !RD.rel){ ANN.loaded = true; renderAnn(); return; }
+  const key = (RD.code || '') + '|' + RD.rel;
+  try{
+    const j = await (await fetch('/api/annotations?code=' + encodeURIComponent(RD.code || '') +
+      '&doc=' + encodeURIComponent(RD.rel))).json();
+    if(((RD.code || '') + '|' + RD.rel) !== key) return;       // 等结果时换了讲义
+    ANN.loaded = true; ANN.ok = !!j.ok;
+    ANN.items = Array.isArray(j.items) ? j.items : [];
+    ANN.pages = Number(j.pages) || (RD.doc ? RD.doc.numPages : 0);
+    ANN.err = j.error || '';
+  }catch(e){
+    ANN.loaded = true; ANN.ok = false; ANN.items = []; ANN.err = '读注释失败：' + e;
+  }
+  renderAnn();
+  try{ markAnnotations(); }catch(_){ }
+  try{ renderDockTabs(SIDE_DOCK.ann); }catch(_){ }   // 页签上的条数
+  try{ annFollow(); }catch(_){ }
+}
+function annTextNodeWalker(box){
+  return document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null);
+}
+function annRange(hit){
+  const box = $('#pdftext'); if(!box) return null;
+  const w = annTextNodeWalker(box);
+  let pos = 0, sn = null, so = 0, en = null, eo = 0, node;
+  while((node = w.nextNode())){
+    const len = node.nodeValue ? node.nodeValue.length : 0;
+    const s = pos, e = pos + len; pos = e;
+    if(!sn && e > hit.start){ sn = node; so = hit.start - s; }
+    if(sn && e >= hit.end){ en = node; eo = hit.end - s; break; }
+  }
+  if(!sn || !en) return null;
+  try{
+    const r = document.createRange();
+    r.setStart(sn, Math.max(0, so));
+    r.setEnd(en, Math.max(0, eo));
+    return r;
+  }catch(_){ return null; }
+}
+function markAnnotations(){
+  ANN.hits = [];
+  const box = $('#pdftext');
+  if(!box || !ANN.ok || !ANN.items.length) return;
+  const spans = Array.from(box.querySelectorAll('span'));
+  if(!spans.length) return;
+  const full = spans.map(sp => sp.textContent || '').join('');
+  const found = [];
+  ANN.items.forEach(it => {
+    if(Number(it.page) !== RD.page) return;
+    const order = (it.form === 'en')
+      ? [[it.en, it.zh, 'en'], [it.zh, it.en, 'zh']]
+      : [[it.zh, it.en, 'zh'], [it.en, it.zh, 'en']];
+    let hit = null;
+    for(const [a, b, form] of order){
+      for(const [lp, rp] of [['（', '）'], ['(', ')']]){
+        const needle = a + lp + b + rp;
+        const p = full.indexOf(needle);
+        if(p >= 0){ hit = {start: p, end: p + needle.length, item: it, form}; break; }
+      }
+      if(hit) break;
+    }
+    if(!hit){
+      // 文字层会把一段拆成多个 span，空格/换行也可能丢；去掉空白再找一遍，把下标映射回原文。
+      let norm = '', map = [];
+      for(let i = 0; i < full.length; i++){
+        const ch = full[i];
+        if(/\s/.test(ch)) continue;
+        norm += ch; map.push(i);
+      }
+      for(const [a, b, form] of order){
+        for(const [lp, rp] of [['（', '）'], ['(', ')']]){
+          const needle = (a + lp + b + rp).replace(/\s+/g, '');
+          const p = norm.indexOf(needle);
+          if(p >= 0){
+            hit = {start: map[p], end: map[p + needle.length - 1] + 1, item: it, form};
+            break;
+          }
+        }
+        if(hit) break;
+      }
+    }
+    if(hit) found.push(hit);
+  });
+  found.sort((a, b) => a.start - b.start);
+  const keep = []; let last = -1;
+  for(const h of found){ if(h.start >= last){ keep.push(h); last = h.end; } }
+  ANN.hits = keep;
+  let pos = 0;
+  for(const sp of spans){
+    const len = (sp.textContent || '').length, s0 = pos, s1 = pos + len;
+    pos = s1;
+    if(!len) continue;
+    if(keep.some(h => s1 > h.start && s0 < h.end)) sp.classList.add('anncur');
+  }
+  paintAnn();
+}
+/* 只按命中区间的矩形画虚线；#annhl 在画布之上、文字层之下，不吃鼠标事件。 */
+function paintAnn(){
+  const wrap = $('#pdfwrap'); if(!wrap) return;
+  let layer = $('#annhl');
+  if(!layer){
+    layer = document.createElement('div');
+    layer.id = 'annhl';
+    const text = $('#pdftext');
+    if(text && text.parentElement === wrap) wrap.insertBefore(layer, text);
+    else wrap.appendChild(layer);
+  }
+  layer.innerHTML = '';
+  if(!ANN.hits.length) return;
+  const wr = wrap.getBoundingClientRect();
+  ANN.hits.forEach(h => {
+    const range = annRange(h);
+    if(!range) return;
+    const rects = range.getClientRects();
+    for(const rc of rects){
+      if(!rc.width || !rc.height) continue;
+      const i = document.createElement('i');
+      i.style.left = Math.round(rc.left - wr.left) + 'px';
+      i.style.top = Math.round(rc.top - wr.top) + 'px';
+      i.style.width = Math.round(rc.width) + 'px';
+      i.style.height = Math.round(rc.height) + 'px';
+      layer.appendChild(i);
+    }
+  });
+}
+function annAtPoint(x, y){
+  if(!ANN.ok || !ANN.hits.length) return null;
+  const box = $('#pdftext'); if(!box) return null;
+  const r = caretAt(x, y);
+  if(!r || !inTextLayer(r.startContainer)) return null;
+  const pre = document.createRange();
+  pre.selectNodeContents(box);
+  try{ pre.setEnd(r.startContainer, r.startOffset); }catch(_){ return null; }
+  const head = pre.toString();
+  const full = box.textContent || '';
+  if(head.length > full.length || full.slice(0, head.length) !== head) return null;
+  const off = head.length;
+  for(const h of ANN.hits){ if(off >= h.start && off <= h.end) return h; }
+  return null;
+}
+function annPosition(hit, pop){
+  const wrap = $('#pdfwrap'), view = $('#readerBox'); if(!wrap) return;
+  const r = hit ? annRange(hit) : null;
+  const rect = r ? r.getBoundingClientRect() : null;
+  if(!rect || (!rect.width && !rect.height)){
+    pop.style.left = '12px'; pop.style.top = '12px'; return;
+  }
+  const wr = wrap.getBoundingClientRect();
+  const vb = (view || wrap).getBoundingClientRect();
+  const pw = pop.offsetWidth || 340, ph = pop.offsetHeight || 150;
+  // 以阅读框（可见区域）夹，不以整页夹：PDF 页常常比阅读框高，按整页算会掉到屏幕下面。
+  let left = rect.left - wr.left + rect.width / 2 - pw / 2;
+  const minL = vb.left - wr.left + 6, maxL = vb.right - wr.left - pw - 6;
+  left = Math.max(minL, Math.min(left, Math.max(minL, maxL)));
+  let top = rect.bottom - wr.top + 7;
+  const minT = vb.top - wr.top + 6, maxT = vb.bottom - wr.top - ph - 6;
+  if(top > maxT || top + ph > vb.bottom - wr.top - 4) top = rect.top - wr.top - ph - 7;
+  top = Math.max(minT, Math.min(top, Math.max(minT, maxT)));
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+}
+function annShow(it, hit, pin){
+  if(!it) return;
+  annHide(true);
+  const wrap = $('#pdfwrap'); if(!wrap) return;
+  const pop = document.createElement('div');
+  pop.id = 'annPop';
+  pop.innerHTML = '<div class="ah"><div class="annterm">' + esc(annText(it)) + '</div>' +
+    '<span class="kind">术语</span><button class="x" title="关闭（Esc）">×</button></div>' +
+    '<div class="ab">' + esc(it.note || '术语表里这一条只有术语对照，没写解释。') + '</div>' +
+    '<div class="af"><span class="cite">' + esc(it.where || '本讲') + '</span>' +
+    '<span class="cite">P.' + (Number(it.page) || 1) + '</span>' +
+    '<span class="pin">' + (pin ? '已固定 · 点空白关闭' : '单击固定') + '</span></div>';
+  wrap.appendChild(pop);
+  ANN.cur = it; ANN.pinned = !!pin;
+  annPosition(hit, pop);
+  pop.addEventListener('mouseenter', () => { clearTimeout(ANN.hideT); });
+  pop.addEventListener('mouseleave', () => { if(!ANN.pinned) annHideSoon(); });
+  const x = pop.querySelector('.x');
+  if(x) x.onclick = () => annHide(true);
+  annMarkPage();
+}
+function annHide(force){
+  if(ANN.pinned && !force) return;
+  clearTimeout(ANN.hoverT); clearTimeout(ANN.hideT);
+  const pop = $('#annPop'); if(pop) pop.remove();
+  ANN.cur = null; ANN.pinned = false;
+  annMarkPage();
+}
+function annHideSoon(){
+  clearTimeout(ANN.hideT);
+  ANN.hideT = setTimeout(() => { if(!ANN.pinned) annHide(false); }, 170);
+}
+async function annJump(it){
+  if(!it) return;
+  if($('#annQ') && ANN.q){ ANN.q = ''; $('#annQ').value = ''; if($('#annQx')) $('#annQx').hidden = true; renderAnn(); }
+  try{ showSide(); sideTab('ann'); }catch(_){ }
+  if(RD.doc && Number(it.page) !== RD.page){
+    RD.page = Math.min(Math.max(1, Number(it.page) || 1), RD.doc.numPages);
+    await renderPdf();
+  }
+  const hit = ANN.hits.find(h => h.item.zh === it.zh && h.item.en === it.en) || null;
+  // 卡片可能指向这一页靠下的词：先把那一段滚进阅读框，再弹，不然弹窗在屏幕外。
+  if(hit){
+    try{
+      const box = $('#readerBox'), rg = annRange(hit);
+      if(box && rg){
+        const rc = rg.getBoundingClientRect(), br = box.getBoundingClientRect();
+        if(rc.top < br.top + 70 || rc.bottom > br.bottom - 130){
+          box.scrollTop += Math.round(rc.top - br.top - br.height * 0.35);
+        }
+      }
+    }catch(_){ }
+  }
+  annShow(it, hit, true);
+  const view = ANN.view || [];
+  const idx = view.findIndex(x => x.zh === it.zh && x.en === it.en);
+  const card = idx >= 0 ? document.querySelector('#annList .acard[data-i="' + idx + '"]') : null;
+  if(card) card.scrollIntoView({block: 'nearest'});
+}
+if($('#annQ')){
+  $('#annQ').addEventListener('input', e => {
+    ANN.q = e.target.value || '';
+    if($('#annQx')) $('#annQx').hidden = !ANN.q;
+    renderAnn();
+    if(!ANN.q){ try{ annFollow(); }catch(_){ } }
+  });
+  $('#annQx').addEventListener('click', () => {
+    ANN.q = ''; $('#annQ').value = '';
+    $('#annQx').hidden = true;
+    renderAnn(); try{ annFollow(); }catch(_){ }
+    $('#annQ').focus();
+  });
+}
 function sideTab(which){
   const t = PANEL_KEYS.includes(which) ? which : 'notes';
   const slot = SIDE_DOCK[t];
@@ -3935,6 +4387,7 @@ function sideTab(which){
   applyDock();
   if(t === 'chat' && typeof loadSideChat === 'function') loadSideChat();
   if(t === 'list') renderSideList();
+  if(t === 'ann'){ if(!ANN.loaded) loadAnn(); else renderAnn(); }
 }
 let DRAG_KEY = '';
 function clearDragUi(){

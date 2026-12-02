@@ -33,6 +33,9 @@ python -X utf8 tools/check/check-draft-chunks.py || { echo "[hook] 分块生成�
 # 2026-11-23 用户：讲义里的「课件 p.N」要能点着跳回原件
 echo "[hook] 页码可跳转 check-citation-jump ..."
 python -X utf8 tools/check/check-citation-jump.py || { echo "[hook] 「课件 p.N」跳转坏了：提交已拦下"; exit 1; }
+# 2026-12-03 用户：讲义术语首次出现加虚线、侧栏「注释」一个词一条
+echo "[hook] 术语注释 check-annotations ..."
+python -X utf8 tools/check/check-annotations.py || { echo "[hook] 术语注释坏了：提交已拦下"; exit 1; }
 echo "[hook] 内联脚本语法 check-inline-js ..."
 python -X utf8 tools/check/check-inline-js.py || { echo "[hook] 界面内联脚本有语法错：提交已拦下"; exit 1; }
 echo "[hook] 产品仓只放代码 check-repo-clean ..."

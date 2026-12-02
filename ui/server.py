@@ -934,6 +934,96 @@ def orig_of(course: str, doc: str, no: str = "") -> dict:
             "pages": _pages(full), "how": "source_of"}
 
 
+# ---------- 讲义术语注释（2026-12-03 用户定）----------
+# 用户口径：「每次讲义首次出现才有下划线」「一个词一条」「弹窗头必须 中文（English）或 English（中文）」。
+# 这里只做服务端能算的那一半：把一讲术语表里的每个词，在**这份 PDF** 里第一次带括号出现的位置找出来。
+#   · 词表来源 = <课程>/_lessons/<讲号>.py 的 glossary.rows（与生成时 terms.py 用的是同一份）；
+#   · 页面来源 = 这份 PDF 自己的页序（阅读页的 p.N 就是 PDF 页序，不是印刷页码）；
+#   · 全中档正文写「中文（English）」，全英档写「English（中文）」，两种都认；
+#   · 找不到的词不返回（术语表允许有补充词，正文没用到就不该在侧栏占一条）。
+# 只读：不写盘、不改 PDF；同一份 PDF（mtime+size 没变）结果缓存在内存里。
+_ANN_CACHE = {}
+
+def _ann_pair_re(first: str, second: str):
+    """只认「first（second）」这一个方向；两个方向由调用方分别试，才能知道正文用的是哪一档。"""
+    a = re.escape(first); b = re.escape(second)
+    return re.compile(r"%s\s*[（(]\s*%s\s*[）)]" % (a, b), re.IGNORECASE)
+
+
+def annotations_of(course: str, doc: str) -> dict:
+    """这一份讲义的全部术语注释：一个词一条，page = 它在 PDF 里首次带括号出现的页（1 起）。
+
+    返回 {ok, course, no, doc, lang, pages, items:[{zh,en,note,where,page}]}。
+    认不出讲号（合订本 / 附页 / 手动放进来的 PDF）时 ok:false + 原因，界面照实提示。
+    """
+    code = _safe_code((course or "").strip() or DEFAULT_COURSE)
+    parts = [p for p in (doc or "").replace("\\", "/").split("/") if p]
+    if not parts:
+        return {"ok": False, "error": "缺参数：doc（讲义相对路径）"}
+    name = parts[-1]
+    no = lesson_of_doc(code, name)
+    if not no:
+        return {"ok": False, "error": "这一份认不出是哪一讲（合订本 / 附页 / 手动放进来的 PDF）"}
+    try:
+        full = safe_join(*parts) if _safe_code(parts[0]) == code else paths.data_or_res(code, "01_讲义", name)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": "路径不合法：%r" % (e,)}
+    if not os.path.isfile(full):
+        return {"ok": False, "error": "文件不存在：%s" % full}
+    try:
+        key = (os.path.abspath(full), os.path.getmtime(full), os.path.getsize(full))
+    except OSError:
+        key = None
+    if key and key in _ANN_CACHE:
+        return _ANN_CACHE[key]
+    try:
+        lesson = load_lesson(code, no)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": "读不到这一讲的术语表：%r" % (e,)}
+    rows = ((lesson.get("glossary") or {}).get("rows") or [])
+    lang = str(lesson.get("lang") or "zh")
+    try:
+        import pymupdf
+        with pymupdf.open(full) as d:
+            pages = [re.sub(r"\s+", " ", p.get_text("text") or "") for p in d]
+            page_count = d.page_count
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": "打不开这份 PDF：%r" % (e,)}
+    items = []
+    for _ord, row in enumerate(rows):
+        if not isinstance(row, (list, tuple)) or len(row) < 2:
+            continue
+        zh = str(row[0] or "").strip()
+        en = str(row[1] or "").strip()
+        where = str(row[2] or "").strip() if len(row) > 2 else ""
+        note = str(row[3] or "").strip() if len(row) > 3 else ""
+        if not zh or not en:
+            continue
+        # 术语表里的英文偶尔带括注（如 "Action (RL)"）；正文可能只写前半，两个都试。
+        en_short = re.split(r"\s*[（(]", en)[0].strip() or en
+        page = 0; form = "zh"
+        for i, text in enumerate(pages):
+            if _ann_pair_re(zh, en).search(text) or (en_short != en and _ann_pair_re(zh, en_short).search(text)):
+                page = i + 1; form = "zh"
+                break
+            if _ann_pair_re(en, zh).search(text) or (en_short != en and _ann_pair_re(en_short, zh).search(text)):
+                page = i + 1; form = "en"
+                break
+        if page:
+            items.append({"zh": zh, "en": en, "note": note, "where": where, "page": page,
+                          "form": form, "_ord": _ord})
+    items.sort(key=lambda x: (x["page"], x["_ord"]))
+    for it in items:
+        it.pop("_ord", None)
+    out = {"ok": True, "course": code, "no": no, "doc": doc, "lang": lang,
+           "pages": page_count, "items": items}
+    if key:
+        _ANN_CACHE[key] = out
+        if len(_ANN_CACHE) > 24:
+            _ANN_CACHE.pop(next(iter(_ANN_CACHE)))
+    return out
+
+
 def rel_out(path: str) -> str:
     """绝对路径→相对路径（两根都对得上）。
 
@@ -1630,6 +1720,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(orig_of(q.get("code", [DEFAULT_COURSE])[0],
                                           q.get("doc", [""])[0],
                                           q.get("no", [""])[0]))
+            if u.path == "/api/annotations":
+                # 2026-12-03：阅读页术语注释（下划线 / 弹窗 / 侧栏「注释」页）。
+                # 只读：按这一讲的术语表 + 这份 PDF 的页序，算「每个词首次带括号出现在第几页」。
+                return self._json(annotations_of(q.get("code", [DEFAULT_COURSE])[0],
+                                                 q.get("doc", [""])[0]))
             if u.path == "/api/notes":
                 return self._json(dict(ok=True, **load_notes(q.get("code", [DEFAULT_COURSE])[0],
                                                              q.get("doc", [""])[0])))
