@@ -207,7 +207,7 @@ def static_rows(root):
         and "$('#readerBox').addEventListener('pointercancel', endSelect)" in idx
         and "document.addEventListener('contextmenu'" in idx
         and idx.count("openTextMenu(") == 2                # 菜单只在 contextmenu 里打开
-        and "t.closest('#pdftext') || t.closest('.note-menu')" in idx
+        and "function selHasPoint" in idx and "if(!hit && s && !s.isCollapsed && !selHasPoint" in idx
         and "#pdftext span{position:absolute;white-space:pre;transform-origin:0 0;cursor:text;color:transparent}" in idx
     ), "官方 TextLayer + 拖选 setBaseAndExtent + 右键菜单 + 点空白清选区 + span 定位样式 都在")
 

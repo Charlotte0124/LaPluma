@@ -149,7 +149,7 @@ def check(root):
         and "document.addEventListener('contextmenu'" in idx
     ), "译文「引用翻译记成笔记」→ 侧栏写作页，引用句是【译文 p.N】；菜单只在 contextmenu 里打开")
 
-    np = block(idx, "function openNotePage(quote, kind, src)", "function renderNotes")
+    np = block(idx, "function openNotePage(quote, kind, src", "function renderNotes")
     qcss = block(idx, ".note-quote blockquote", "#noteCompose textarea")
     add(5, "记笔记（侧栏写作页）", (
         'id="noteCompose"' in idx and 'id="noteList"' in idx and 'id="page-note"' not in idx
@@ -216,7 +216,7 @@ def check(root):
     add(12, "笔记不压扁·点空白取消选中", (
         ".nlist{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow:auto}" in idx
         and ".nlist > .nitem{flex:0 0 auto}" in idx      # 溢出时子项不许收缩（那条笔记被压成 25.6px 的坑）
-        and "t.closest('#pdftext') || t.closest('.note-menu')" in idx
+        and "function selHasPoint" in idx and "if(!hit && s && !s.isCollapsed && !selHasPoint" in idx
         # 笔记条目也叫 .trans；译文结果框那条样式必须只在 .tr-out 里生效
         and ".tr-out .trans{" in idx and "\n.trans{" not in idx
     ), "列表溢出时笔记不再被 flex 压成空条；.trans 样式只作用在译文框（笔记条目不再被当成译文框）；点空白清选区")

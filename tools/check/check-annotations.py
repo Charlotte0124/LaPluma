@@ -66,23 +66,25 @@ def run_data(tmp: str, wrong: bool = False):
     course, pdf = build_case(tmp)
     r = server.annotations_of("TANN", "TANN/01_讲义/T01_注释样例_讲义.pdf")
     ok = bool(r.get("ok"))
-    add(ok, "1/6 能读这一讲的注释", "ok=%r no=%r pages=%r" % (r.get("ok"), r.get("no"), r.get("pages")))
+    add(ok, "1/8 能读这一讲的注释", "ok=%r no=%r pages=%r" % (r.get("ok"), r.get("no"), r.get("pages")))
     items = r.get("items") or []
     by = {it["zh"]: it for it in items}
-    add(len(items) == 3, "2/6 一个词一条、未出现的词不返回", "items=%d（%s）" % (len(items), "、".join(by)))
+    add(len(items) == 3, "2/8 一个词一条、未出现的词不返回", "items=%d（%s）" % (len(items), "、".join(by)))
     expect_page = 3 if wrong else 2
     add(by.get("文言文", {}).get("page") == expect_page,
-        "3/6 只认同一份讲义里的首次出现", "文言文 page=%r，期望 %d" % (by.get("文言文", {}).get("page"), expect_page))
-    add(by.get("文言文", {}).get("form") == "zh", "4/6 中文在前时 form=zh", "form=%r" % (by.get("文言文", {}).get("form"),))
+        "3/8 只认同一份讲义里的首次出现", "文言文 page=%r，期望 %d" % (by.get("文言文", {}).get("page"), expect_page))
+    add(by.get("文言文", {}).get("form") == "zh", "4/8 中文在前时 form=zh", "form=%r" % (by.get("文言文", {}).get("form"),))
     add(by.get("状态", {}).get("form") == "en" and by.get("状态", {}).get("page") == 5,
-        "5/6 英文在前（全英档）也认", "状态=%r" % (by.get("状态"),))
+        "5/8 英文在前（全英档）也认", "状态=%r" % (by.get("状态"),))
     return all(ok for ok, _, _ in ROWS if ok is not None) and len(ROWS) > 0
 
 def ui_case(html: str) -> bool:
     need = [
         'id="sideAnn"', 'id="annList"', 'id="annQ"', "layer.id = 'annhl'", "pop.id = 'annPop'",
         "ann: 'sideAnn'", "'ann'", "async function loadAnn", "function markAnnotations",
-        "function paintAnn", "function annAtPoint", "function annJump", "function annPosition",
+        "function paintAnn", "function annAtPoint", "function annHitRect", "function annJump", "function annPosition",
+        "function annStartDrag", "function annNoteFromText", "function annToNote", "function annAsk",
+        "function selHasPoint", ".tonote", ".askchat", "theme-fade", "body.read-mode .top",
         "--ann:", "#annPop .ah .annterm", "it.form === 'en'",
     ]
     return all(x in html for x in need)
@@ -105,8 +107,11 @@ def main():
         run_data(tmp)
         html = open(os.path.join(ROOT, "ui", "index.html"), encoding="utf-8").read()
         srv = open(os.path.join(ROOT, "ui", "server.py"), encoding="utf-8").read()
-        add(ui_case(html), "6/6 阅读页/侧栏接线齐全", "sideAnn / annhl / annPop / loadAnn / markAnnotations / paintAnn / annJump")
-        add('if u.path == "/api/annotations"' in srv, "7/7 服务端接口存在", "/api/annotations")
+        add(ui_case(html), "6/8 阅读页/侧栏接线齐全", "sideAnn / annhl / annPop / loadAnn / markAnnotations / paintAnn / annJump")
+        add('if u.path == "/api/annotations"' in srv, "7/8 服务端接口存在", "/api/annotations")
+        add("function annStartDrag" in html and "theme-fade" in html and "body.read-mode .top" in html,
+            "8/8 追问 / 存笔记拖拽 / 顶栏 / 主题过渡接线齐全",
+            "annStartDrag + .tonote/.askchat + body.read-mode .top + theme-fade")
         red = [x for x in ROWS if not x[0]]
         print("结论：%d/%d" % (len(ROWS) - len(red), len(ROWS)))
         return 0 if not red else 1
