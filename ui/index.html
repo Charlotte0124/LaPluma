@@ -603,10 +603,13 @@ html,body{background:var(--bg)}
    所以颜色收进一个变量 --nc：左边那道竖线、标签、PDF 里的高亮都跟着它走。 */
 .nitem.self{--nc:#3f7d5a;border-left-color:var(--nc);background:rgba(63,125,90,.06)}
 .nitem.trans{--nc:#b07d1f;border-left-color:var(--nc);background:rgba(176,125,31,.08)}
+/* 2026-12-03：从注释卡拖进来的笔记归为「引用」——蓝色，与自写（绿）/引用译文（琥珀）分开。 */
+.nitem.ann{--nc:#3b6ea5;border-left-color:var(--nc);background:rgba(59,110,165,.07)}
 .nitem .tag{font-style:normal;font-size:10px;color:var(--nc);border:1px solid currentColor;border-radius:5px;
   padding:0 4px;margin-left:auto}
 #noteCompose .nhead .np{font-family:Consolas,monospace;color:var(--faint);font-weight:400;font-size:11.5px}
 #noteCompose .np-kind{font-size:10.5px;color:#b07d1f;border:1px solid currentColor;border-radius:5px;padding:0 5px}
+#noteCompose .np-kind.ann{color:#3b6ea5}
 #noteCompose .note-quote{padding:0}
 #noteCompose .note-quote[hidden]{display:none}
 #noteCompose.no-quote textarea{margin-top:0}
@@ -822,15 +825,21 @@ html,body{background:var(--bg)}
 #annhl{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 #annhl i{position:absolute;background:var(--ann-soft);border-bottom:2px dashed var(--ann);
   border-radius:1px;opacity:.95}
-/* 注释弹窗：挂在 #pdfwrap 里（position:relative），跟着页面坐标走，不挡滚动条 */
-#annPop{position:absolute;z-index:8;width:340px;max-width:calc(100% - 12px);background:var(--card);
+/* 注释弹窗：2026-12-03 用户「要能自由拖动」——改成挂在 body 上的 fixed 浮层，
+   不再跟 #pdfwrap 的页面坐标走；左/上由 annPosition() 定位、annStartMove() 拖动，
+   每次打开都重新按词定位（“再次点开重置位置”）。视口夹边与高度上限见 annFit()。 */
+#annPop{position:fixed;z-index:220;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);
+  display:flex;flex-direction:column;background:var(--card);
   border:1px solid var(--line);border-radius:11px;box-shadow:0 16px 40px rgba(0,0,0,.20);padding:0;
   animation:pop .14s ease;line-height:1.62}
-#annPop .ah{display:flex;align-items:flex-start;gap:8px;padding:11px 13px 7px}
-#annPop .ah .annterm{font-size:13.5px;font-weight:700;line-height:1.45;min-width:0;word-break:break-word}
+#annPop .ah{display:flex;align-items:flex-start;gap:8px;padding:11px 13px 7px;flex:0 0 auto;
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#annPop.ah-moving .ah{cursor:grabbing}
+#annPop .ah .annterm{font-size:13.5px;font-weight:700;line-height:1.45;min-width:0;
+  word-break:break-word;overflow-wrap:anywhere}
 #annPop .ah .kind{flex:0 0 auto;font-size:10px;line-height:1.7;color:var(--ann);border:1px solid var(--ann-line);
   border-radius:999px;padding:1px 7px;background:var(--ann-soft);white-space:nowrap}
-#annPop .aa{display:flex;flex-wrap:wrap;gap:6px;padding:0 13px 9px}
+#annPop .aa{display:flex;flex-wrap:wrap;gap:6px;padding:0 13px 9px;flex:0 0 auto}
 #annPop .aa button{border:1px solid var(--line);background:var(--card2);color:var(--sub);border-radius:6px;
   padding:4px 8px;font:inherit;font-size:10.5px;line-height:1.4;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
 #annPop .aa button:hover{border-color:var(--ann-line);color:var(--ann);background:var(--ann-soft)}
@@ -844,9 +853,10 @@ body.ann-dragging{cursor:grabbing;user-select:none}
 #annPop .ah .x{margin-left:auto;flex:0 0 auto;border:0;background:transparent;color:var(--faint);
   font-size:14px;line-height:1;padding:0 1px}
 #annPop .ah .x:hover{color:var(--ink)}
-#annPop .ab{padding:0 13px 9px;font-size:12px;line-height:1.7;color:var(--sub)}
+#annPop .ab{padding:0 13px 9px;font-size:12px;line-height:1.7;color:var(--sub);
+  flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
 #annPop .af{display:flex;align-items:center;gap:6px;padding:7px 13px;border-top:1px solid var(--line2);
-  background:var(--card2);font-size:10px;color:var(--faint)}
+  background:var(--card2);font-size:10px;color:var(--faint);flex:0 0 auto;flex-wrap:wrap}
 #annPop .af .cite{color:var(--cite-ink);background:var(--cite-bg);border:1px solid var(--cite-line);
   border-radius:5px;padding:0 5px;font-size:9.5px;white-space:nowrap}
 #annPop .af .pin{margin-left:auto;white-space:nowrap}
@@ -965,14 +975,23 @@ footer{max-width:1080px;margin:26px auto 0;padding:0 16px;display:flex;align-ite
   justify-content:center;font-size:8px;font-style:normal}
 
 @media (max-width:980px){
-  .split,.grid2,.read-body,.host-grid,.notes3{grid-template-columns:1fr}
+  .split,.grid2,.host-grid,.notes3{grid-template-columns:1fr}
   .reader{max-height:none}
   .side{border-left:0;border-top:1px solid var(--line2)}
   .top{gap:12px;flex-wrap:wrap}
   .reader{padding:12px}
-  /* 窄到放不下一列侧栏时不硬塞：侧栏收起，讲义占满（宽屏桌面是主场景） */
+}
+/* 2026-12-03：侧栏是笔记 / 注释 / 会话的主入口，不能一到 980px 就整列藏掉——
+   960 宽的软件窗口里点「存为笔记」会“打开了但看不见”（真窗口实测 chain 里 side-col
+   display:none）。窄到 760px 以下才收起侧栏，讲义占满。 */
+@media (max-width:760px){
+  .read-body{grid-template-columns:1fr}
   .side-col{display:none}
 }
+/* 窄到 760px 以下、但用户明确点了「存为笔记 / 去会话」：临时把目标侧栏挤回来，
+   不能出现“打开了但看不见”。窗口拉回 760px 以上时由 resize 摘掉这个类。 */
+body.side-force .read-body{grid-template-columns:var(--w-left,0px) minmax(0,1fr) var(--w-right,0px)}
+body.side-force .side-col:not([hidden]){display:grid}
 /* 自绘标题栏（2026-11-17 用户：系统顶栏太突出，要和软件 UI 融为一体）*/
 .tbar{position:sticky;top:0;z-index:80;display:flex;align-items:center;gap:10px;height:36px;padding:0 8px 0 12px;
   background:var(--card);border-bottom:1px solid var(--line);user-select:none;
@@ -1573,7 +1592,7 @@ let DRAGGED = null;
 const RD = { doc:null, rel:'', name:'', code:null, page:1, zoom:1, notes:[], busy:false };
 /* 2026-12-03：术语注释状态。hits 只装当前页的命中区间（按下标判点击，和「课件 p.N」同一套办法）。 */
 const ANN = { ok:false, loaded:false, items:[], pages:0, q:'', err:'', hits:[], cur:null, pinned:false,
-              hoverT:0, hoverKey:'', hideT:0 };
+              hoverT:0, hoverKey:'', hideT:0, suppressUntil:0, clickBlock:0 };
 /* 2026-11-29 L44：右侧「原件」对照面板自己的状态（页码、缩放与讲义完全分开）。
    比例与收起状态记在 localStorage；页码不记，换讲次回第 1 页。 */
 const OD = { doc:null, rel:'', name:'', page:1, zoom:0.9, busy:false, same:false, loading:false };
@@ -3751,6 +3770,7 @@ $('#readerBox').addEventListener('pointercancel', endSelect);
 $('#readerBox').addEventListener('pointermove', e => {
   if(e.target.closest && e.target.closest('#annPop')) return;
   if(selDrag || ANN.pinned) return;
+  if(Date.now() < ANN.suppressUntil) return;     // 刚点 × / 点空白关掉，别在同一处立刻弹回
   if(!ANN.ok || !ANN.hits.length) return;
   const hit = annAtPoint(e.clientX, e.clientY);
   if(!hit){ if(ANN.cur) annHideSoon(); ANN.hoverKey = ''; return; }
@@ -4164,7 +4184,13 @@ function renderAnn(){
   });
   list.innerHTML = h;
   list.querySelectorAll('.acard').forEach(el => {
-    el.onclick = () => annJump(ANN.view[Number(el.dataset.i)]);
+    const it = ANN.view[Number(el.dataset.i)];
+    el.onclick = () => {
+      if(Date.now() < ANN.clickBlock) return;    // 刚把这张卡拖进笔记，松手不算点击
+      annJump(it);
+    };
+    el.title = (el.title || '') + ' · 按住拖到「笔记」页签 = 引用成一条笔记';
+    annCardDrag(el, it);
   });
   annMarkPage();
 }
@@ -4335,58 +4361,148 @@ function annAtPoint(x, y){
   }
   return null;
 }
-function annPosition(hit, pop){
-  const wrap = $('#pdfwrap'), view = $('#readerBox'); if(!wrap) return;
-  const r = hit ? annRange(hit) : null;
-  const rect = r ? r.getBoundingClientRect() : null;
-  if(!rect || (!rect.width && !rect.height)){
-    pop.style.left = '12px'; pop.style.top = '12px'; return;
-  }
-  const wr = wrap.getBoundingClientRect();
-  const vb = (view || wrap).getBoundingClientRect();
-  const pw = pop.offsetWidth || 340, ph = pop.offsetHeight || 150;
-  // 以阅读框（可见区域）夹，不以整页夹：PDF 页常常比阅读框高，按整页算会掉到屏幕下面。
-  let left = rect.left - wr.left + rect.width / 2 - pw / 2;
-  const minL = vb.left - wr.left + 6, maxL = vb.right - wr.left - pw - 6;
-  left = Math.max(minL, Math.min(left, Math.max(minL, maxL)));
-  let top = rect.bottom - wr.top + 7;
-  const minT = vb.top - wr.top + 6, maxT = vb.bottom - wr.top - ph - 6;
-  if(top > maxT || top + ph > vb.bottom - wr.top - 4) top = rect.top - wr.top - ph - 7;
-  top = Math.max(minT, Math.min(top, Math.max(minT, maxT)));
+/* 2026-12-03 用户：注释卡是「悬浮窗」——可自由拖动，只点空白才关，重开复位。
+   所以它不再住在 #pdfwrap 里（会跟着页面滚、还会被阅读框裁剪），改成 fixed 浮层；
+   下面三个函数分别管「尺寸随视口」「拖完夹回屏幕」「按词给初始位置」。 */
+function annFit(pop){
+  const vw = Math.max(160, Number(window.innerWidth) || 0);
+  const vh = Math.max(160, Number(window.innerHeight) || 0);
+  pop.style.width = Math.min(340, Math.max(160, vw - 16)) + 'px';
+  pop.style.maxHeight = Math.max(160, vh - 16) + 'px';
+}
+function annClamp(pop){
+  if(!pop) return;
+  const m = 8;
+  const vw = Math.max(160, Number(window.innerWidth) || 0);
+  const vh = Math.max(160, Number(window.innerHeight) || 0);
+  const w = pop.offsetWidth || 0, h = pop.offsetHeight || 0;
+  let left = parseFloat(pop.style.left), top = parseFloat(pop.style.top);
+  if(!isFinite(left)) left = m;
+  if(!isFinite(top)) top = m;
+  left = Math.max(m, Math.min(left, vw - w - m));
+  top = Math.max(m, Math.min(top, vh - h - m));
   pop.style.left = Math.round(left) + 'px';
   pop.style.top = Math.round(top) + 'px';
 }
+function annPosition(hit, pop){
+  annFit(pop);
+  const view = $('#readerBox') || $('#pdfwrap');
+  const vb = view ? view.getBoundingClientRect() : {left:0, top:0, width:window.innerWidth, height:window.innerHeight};
+  const r = hit ? annRange(hit) : null;
+  const rect = r ? r.getBoundingClientRect() : null;
+  const pw = pop.offsetWidth || 340, ph = pop.offsetHeight || 150;
+  // 初始贴在词下方（空间不够就翻到上方），横向尽量对齐词的中心；最终一律夹进视口。
+  let left = (rect && rect.width) ? (rect.left + rect.width / 2 - pw / 2) : (vb.left + vb.width / 2 - pw / 2);
+  let top = (rect && rect.height) ? (rect.bottom + 8) : (vb.top + 40);
+  const minL = 8, maxL = Math.max(8, window.innerWidth - pw - 8);
+  left = Math.max(minL, Math.min(left, maxL));
+  if(rect && top + ph > window.innerHeight - 8) top = rect.top - ph - 8;
+  top = Math.max(8, Math.min(top, Math.max(8, window.innerHeight - ph - 8)));
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+  annClamp(pop);
+}
+/* 按住卡片头拖动：按钮 / ⠿ 不参与，避免和「存为笔记」「追问」抢动作。 */
+function annStartMove(pop, ev){
+  if(ev.button !== 0) return;
+  if(ev.target.closest && ev.target.closest('button, .grip, a, input, textarea')) return;
+  ev.preventDefault();
+  ANN.pinned = true;
+  const pinEl = pop.querySelector('.pin');
+  if(pinEl) pinEl.textContent = '已固定 · 点空白关闭';
+  const r = pop.getBoundingClientRect();
+  const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+  pop.classList.add('ah-moving');
+  const move = e => {
+    pop.style.left = (e.clientX - dx) + 'px';
+    pop.style.top = (e.clientY - dy) + 'px';
+    annClamp(pop);
+  };
+  const up = () => {
+    document.removeEventListener('pointermove', move, true);
+    document.removeEventListener('pointerup', up, true);
+    document.removeEventListener('pointercancel', up, true);
+    pop.classList.remove('ah-moving');
+  };
+  document.addEventListener('pointermove', move, true);
+  document.addEventListener('pointerup', up, true);
+  document.addEventListener('pointercancel', up, true);
+}
 /* 2026-12-03 用户：注释卡拖到笔记里，复制成一条独立笔记。
    不用 HTML5 drag（WebView2 里 Playwright/触摸都容易不触发），改为指针拖一个幽灵卡：
-   松手落在「笔记」面板或「笔记」页签上，就打开写作页并把解释带进正文，之后随便改。 */
-function annStartDrag(it, ev){
-  if(ev.button !== 0) return;
+   松手落在「笔记」面板或「笔记」页签上，就打开写作页并把解释带进正文，之后随便改。
+   2026-12-03 补：侧栏「注释」里每一张卡也能直接拖；拖出来的笔记归「引用」，
+   引用原文存术语的中文词（PDF 里一定找得到），页码存**这个词**的首次出现页。 */
+function annDropTargetAt(x, y){
+  const t = document.elementFromPoint(x, y);
+  return !!(t && t.closest && (t.closest('#sideNotes') || t.closest('#tabNotes')));
+}
+function annStartNoteDrag(it, ev){
+  if(!it) return;
+  if(ev.type === 'pointerdown' && ev.button !== 0) return;   // pointermove 的 button 是 -1，不能拿它当左键判据
   ev.preventDefault();
   const ghost = document.createElement('div');
   ghost.className = 'ann-drag-ghost';
-  ghost.textContent = '存为笔记 · ' + annText(it);
+  ghost.textContent = '引用笔记 · ' + annText(it);
   document.body.appendChild(ghost);
   document.body.classList.add('ann-dragging');
   let over = false;
   const move = e => {
     ghost.style.left = (e.clientX + 14) + 'px';
     ghost.style.top = (e.clientY + 6) + 'px';
-    const t = document.elementFromPoint(e.clientX, e.clientY);
-    over = !!(t && t.closest && (t.closest('#sideNotes') || t.closest('#tabNotes')));
+    over = annDropTargetAt(e.clientX, e.clientY);
     ghost.classList.toggle('over', over);
   };
   const up = e => {
     document.removeEventListener('pointermove', move, true);
     document.removeEventListener('pointerup', up, true);
+    document.removeEventListener('pointercancel', up, true);
     document.body.classList.remove('ann-dragging');
     ghost.remove();
-    const t = document.elementFromPoint(e.clientX, e.clientY);
-    const drop = !!(t && t.closest && (t.closest('#sideNotes') || t.closest('#tabNotes')));
-    if(drop) annNoteFromText(annNoteText(it));
+    if(annDropTargetAt(e.clientX, e.clientY)) annNoteFromAnn(it);
   };
   document.addEventListener('pointermove', move, true);
   document.addEventListener('pointerup', up, true);
+  document.addEventListener('pointercancel', up, true);
   move(ev);
+}
+/* 侧栏卡片：按下不动 = 原来的「点卡片看正文」，拖过 6px 才变成拖进笔记。 */
+function annCardDrag(el, it){
+  el.addEventListener('pointerdown', ev => {
+    if(ev.button !== 0) return;
+    const sx = ev.clientX, sy = ev.clientY;
+    let started = false;
+    const cleanup = () => {
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('pointercancel', onUp, true);
+    };
+    const onMove = e => {
+      if(started) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if(dx * dx + dy * dy < 36) return;
+      started = true;
+      cleanup();
+      ANN.clickBlock = Date.now() + 400;      // 拖完别把这次松手又当成「点卡片」
+      annStartNoteDrag(it, e);
+    };
+    const onUp = () => {
+      cleanup();
+      if(started) ANN.clickBlock = Date.now() + 400;
+    };
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+  });
+}
+function annNoteFromAnn(it){
+  if(!it) return;
+  annHide(true);
+  try{ showSide(); sideTab('notes'); }catch(_){ }
+  setTimeout(() => {
+    try{ openNotePage(it.zh, 'ann', '', it.note || annText(it), it.page); }
+    catch(e){ toast('没打开笔记：' + e); }
+  }, 90);
 }
 function annNoteFromText(text){
   if(!text) return;
@@ -4397,25 +4513,27 @@ function annNoteFromText(text){
 function annShow(it, hit, pin){
   if(!it) return;
   annHide(true);
-  const wrap = $('#pdfwrap'); if(!wrap) return;
+  ANN.suppressUntil = 0;                  // 明确点开 / 悬停点开：解除刚关闭时的防重开
   const pop = document.createElement('div');
   pop.id = 'annPop';
-  pop.innerHTML = '<div class="ah"><span class="grip" draggable="true" title="拖到右侧笔记里，复制成一条可改的笔记">⠿</span>' +
+  pop.innerHTML = '<div class="ah" title="按住这里可以拖动卡片"><span class="grip" draggable="true" title="拖到右侧笔记里，复制成一条可改的笔记">⠿</span>' +
     '<div class="annterm">' + esc(annText(it)) + '</div>' +
-    '<span class="kind">术语</span><button class="x" title="关闭（Esc）">×</button></div>' +
+    '<span class="kind">术语</span><button class="x" type="button" title="关闭（Esc）">×</button></div>' +
     '<div class="ab">' + esc(it.note || '术语表里这一条只有术语对照，没写解释。') + '</div>' +
     '<div class="aa"><button class="tonote" title="复制成一条笔记；之后改笔记不会改回注释">存为笔记</button>' +
     '<button class="askchat" title="把这个词带到右侧会话里继续追问">去会话追问</button></div>' +
     '<div class="af"><span class="cite">' + esc(it.where || '本讲') + '</span>' +
     '<span class="cite">P.' + (Number(it.page) || 1) + '</span>' +
     '<span class="pin">' + (pin ? '已固定 · 点空白关闭' : '单击固定') + '</span></div>';
-  wrap.appendChild(pop);
+  document.body.appendChild(pop);
   ANN.cur = it; ANN.pinned = !!pin;
   annPosition(hit, pop);
   pop.addEventListener('mouseenter', () => { clearTimeout(ANN.hideT); });
   pop.addEventListener('mouseleave', () => { if(!ANN.pinned) annHideSoon(); });
+  const ah = pop.querySelector('.ah');
+  if(ah) ah.addEventListener('pointerdown', e => annStartMove(pop, e));
   const x = pop.querySelector('.x');
-  if(x) x.onclick = () => annHide(true);
+  if(x) x.onclick = e => { e.preventDefault(); e.stopPropagation(); annHide(true); };
   const tn = pop.querySelector('.tonote');
   if(tn) tn.onclick = () => annToNote(it);
   const ak = pop.querySelector('.askchat');
@@ -4423,20 +4541,17 @@ function annShow(it, hit, pin){
   const grip = pop.querySelector('.grip');
   if(grip){
     grip.setAttribute('draggable', 'false');   // 用指针拖（WebView2 里合成 HTML5 drag 不稳）
-    grip.addEventListener('pointerdown', e => annStartDrag(it, e));
+    grip.addEventListener('pointerdown', e => annStartNoteDrag(it, e));
   }
   annMarkPage();
 }
 function annNoteText(it){
   return annText(it) + '\n' + (it.note || '') + '\n（' + (it.where || '本讲') + ' · P.' + (Number(it.page) || 1) + '）';
 }
+/* 「存为笔记」与「拖进笔记」走同一条：引用术语原文（可回查高亮）+ 解释正文 + 首次出现页。 */
 function annToNote(it){
   if(!RD.doc){ toast('先打开一份讲义'); return; }
-  const quote = annText(it) + '（' + (it.where || '本讲') + '，P.' + (Number(it.page) || 1) + '）';
-  const body = (it.note || '') + '\n\n';
-  annHide(true);
-  try{ showSide(); sideTab('notes'); }catch(_){ }
-  setTimeout(() => { try{ openNotePage(quote, 'self', '', body); }catch(e){ toast('没打开笔记：' + e); } }, 90);
+  annNoteFromAnn(it);
 }
 function annAsk(it){
   annHide(true);
@@ -4454,12 +4569,23 @@ function annHide(force){
   clearTimeout(ANN.hoverT); clearTimeout(ANN.hideT);
   const pop = $('#annPop'); if(pop) pop.remove();
   ANN.cur = null; ANN.pinned = false;
+  // 用户点 × / 点空白 / Esc 关掉后，指针常常还停在卡片原来的位置（底下就是那个词）。
+  // 不压一下，悬停逻辑 170ms 后又把卡片弹回来——看起来就像「× 不管用」。
+  if(force) ANN.suppressUntil = Date.now() + 420;
   annMarkPage();
 }
 function annHideSoon(){
   clearTimeout(ANN.hideT);
   ANN.hideT = setTimeout(() => { if(!ANN.pinned) annHide(false); }, 170);
 }
+/* 软件窗口放大 / 缩小、侧栏被拉宽：卡片是 fixed 的，要按新视口重新量宽与夹边，
+   否则会露出屏幕或把字挤变形。 */
+window.addEventListener('resize', () => {
+  try{ if(window.innerWidth > 760) document.body.classList.remove('side-force'); }catch(_){ }
+  const pop = $('#annPop'); if(!pop) return;
+  annFit(pop);
+  annClamp(pop);
+});
 async function annJump(it){
   if(!it) return;
   if($('#annQ') && ANN.q){ ANN.q = ''; $('#annQ').value = ''; if($('#annQx')) $('#annQx').hidden = true; renderAnn(); }
@@ -4783,8 +4909,15 @@ document.addEventListener('keydown', e => {
    原来弹的是一个盖住正文的对话框，现在改成侧栏里的一个页签。 */
 /* sideTab() 已在上面「面板各自选边」那一块重写；showSide 只负责把侧栏露出来。 */
 function showSide(){
+  // 2026-12-03：从注释卡「存为笔记」/ 拖进笔记时，右侧栏可能被用户用右上角 × 关过。
+  // 只清 SIDE_HIDDEN 不够——SIDE_OFF.right 还在，applyDock 仍会把整列 display:none，
+  // 写作页就“打开了但看不见”。要开侧栏的动作一律把两侧的关闭态清掉。
   SIDE_HIDDEN = false;
+  SIDE_OFF.left = false; SIDE_OFF.right = false;
+  // 窄于 760px 时 CSS 本来会把侧栏收起；用户明确要开笔记 / 会话，就临时挤回来。
+  try{ document.body.classList.toggle('side-force', window.innerWidth <= 760); }catch(_){ }
   try{ localStorage.setItem('pluma.hideSide', '0'); }catch(_){ }
+  saveDock();
   applySide();
   setTimeout(() => { if(RD.doc) renderPdf(); }, 120);
 }
@@ -5290,7 +5423,8 @@ function currentSelText(){
     return (inTxt(s.anchorNode) || inTxt(s.focusNode)) ? t : '';
   }catch(_){ return ''; }
 }
-let NP_KIND = 'self';         // self = 自己写的；trans = 引用译文（列表里用不同颜色区分）
+let NP_KIND = 'self';         // self = 自己写的；trans = 引用译文；ann = 从注释卡拖来的引用
+let NP_PAGE = 1;              // 这一条记到哪一页：普通笔记 = 当前页；注释卡 = 词首次出现页
 function noteView(compose){
   // 侧栏里两个视图：列表（默认）/ 写的那一页。见 2026-11-22 用户：
   //   「记笔记和引用的记笔记也是在侧栏的，其实切了侧栏页面而已」
@@ -5298,14 +5432,19 @@ function noteView(compose){
   if($('#noteExp')) $('#noteExp').hidden = !!compose;
   if($('#noteCompose')) $('#noteCompose').hidden = !compose;
 }
-function openNotePage(quote, kind, src, body){
+function openNotePage(quote, kind, src, body, page){
   if(!RD.doc){ toast('先打开一份讲义'); return; }
   const q = String(quote || '').trim();
   NP_QUOTE = q;
   NP_SRC = String(src || '').trim().slice(0, 600);
-  NP_KIND = (kind === 'trans') ? 'trans' : 'self';
-  if($('#npPage')) $('#npPage').textContent = 'p.' + RD.page;
-  if($('#npKind')) $('#npKind').hidden = (NP_KIND !== 'trans');
+  NP_KIND = (kind === 'trans') ? 'trans' : (kind === 'ann' ? 'ann' : 'self');
+  NP_PAGE = Math.max(1, Number(page) || Number(RD.page) || 1);
+  if($('#npPage')) $('#npPage').textContent = 'p.' + NP_PAGE;
+  if($('#npKind')){
+    $('#npKind').hidden = (NP_KIND === 'self');
+    $('#npKind').textContent = (NP_KIND === 'trans') ? '引用译文' : '引用';
+    $('#npKind').classList.toggle('ann', NP_KIND === 'ann');
+  }
   const qw = document.querySelector('#noteCompose .note-quote');
   if(qw) qw.hidden = !q;                       // 没引用就不出灰框
   if($('#noteCompose')) $('#noteCompose').classList.toggle('no-quote', !q);
@@ -5322,6 +5461,7 @@ function closeNoteCompose(){
   NP_QUOTE = '';
   NP_SRC = '';
   NP_KIND = 'self';
+  NP_PAGE = 1;
 }
 async function saveNotePage(){
   const ta = $('#npText');
@@ -5329,12 +5469,14 @@ async function saveNotePage(){
   if(!RD.doc){ toast('先打开一份讲义'); return; }
   if(!v){ toast('先写点内容'); if(ta) ta.focus(); return; }
   const j = await postJson('/api/notes', {code:RD.code, doc:RD.rel, action:'add',
-    note:{p:RD.page, text:v, q:NP_QUOTE, qs:NP_SRC, kind:NP_KIND}});
+    note:{p:NP_PAGE, text:v, q:NP_QUOTE, qs:NP_SRC, kind:NP_KIND}});
   if(!j.ok){ toast('没记上：' + (j.error || '未知原因')); return; }
   RD.notes = j.notes || [];
   renderNotes();
+  const donePage = NP_PAGE, doneKind = NP_KIND;
   closeNoteCompose();
-  toast(NP_KIND === 'trans' ? '已记在 p.…（引用译文）'.replace('…', RD.page) : ('已记在 p.' + RD.page));
+  toast(doneKind === 'trans' ? ('已记在 p.' + donePage + '（引用译文）')
+    : (doneKind === 'ann' ? ('已记在 p.' + donePage + '（引用）') : ('已记在 p.' + donePage)));
 }
 if($('#btnNotePage')) $('#btnNotePage').onclick = () => openNotePage(currentSelText(), 'self');
 if($('#npBack')) $('#npBack').onclick = () => closeNoteCompose();
@@ -5357,7 +5499,8 @@ const NC = {
   red:    {ink:'#b3453f', fill:'rgba(179,69,63,.26)',  line:'rgba(179,69,63,.85)'}
 };
 const NC_NAMES = {green:'绿', amber:'琥珀', blue:'蓝', purple:'紫', red:'红'};
-const ncOf = n => (n && NC[n.c]) ? n.c : (n && n.kind === 'trans' ? 'amber' : 'green');
+const ncOf = n => (n && NC[n.c]) ? n.c
+  : (n && n.kind === 'trans' ? 'amber' : (n && n.kind === 'ann' ? 'blue' : 'green'));
 let HL_HOVER = -1, HL_PIN = -1;
 /* 译文笔记里存的是译文，PDF 上要亮的是原文——所以另存一份 qs（源文）。 */
 function quoteOf(n){
@@ -5432,11 +5575,12 @@ function renderNotes(){
     HL_HOVER = -1; HL_PIN = -1; clearHL(); return;
   }
   box.innerHTML = RD.notes.map((n,i)=>{
-    const c = NC[ncOf(n)], isTrans = n.kind === 'trans';
+    const c = NC[ncOf(n)], isTrans = n.kind === 'trans', isAnn = n.kind === 'ann';
     const qt = quoteOf(n);
     const q = qt ? '<div class="nq">「' + esc(qt.slice(0,110)) + (qt.length>110?'…':'') + '」</div>' : '';
-    return `<div class="nitem ${isTrans ? 'trans' : 'self'}${HL_PIN === i ? ' pin' : ''}" data-jump="${n.p}" data-i="${i}" style="--nc:${c.ink}">
-      <div class="m"><b>p.${n.p}</b><span>${esc(n.hhmm||n.at||'')}</span>${isTrans ? '<i class="tag">引用译文</i>' : ''}</div>
+    const kindTag = isTrans ? '<i class="tag">引用译文</i>' : (isAnn ? '<i class="tag">引用</i>' : '');
+    return `<div class="nitem ${isTrans ? 'trans' : (isAnn ? 'ann' : 'self')}${HL_PIN === i ? ' pin' : ''}" data-jump="${n.p}" data-i="${i}" style="--nc:${c.ink}">
+      <div class="m"><b>p.${n.p}</b><span>${esc(n.hhmm||n.at||'')}</span>${kindTag}</div>
       ${q}<div>${esc(n.text)}</div><span class="del" data-del="${i}">删除</span></div>`;
   }).join('');
   box.querySelectorAll('.nitem').forEach(el=>{

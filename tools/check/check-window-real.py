@@ -1400,12 +1400,16 @@ def main():
                         cites: [...document.querySelectorAll('#sideChat .msg .cite')].map(e => e.textContent.trim())
                       };
                     }""")
+                    # 2026-11-25 第四个页签「列表」、2026-12-03 第五个「注释」都在这一叠里（同属性、可拖到四角）
+                    _tabs = h0["tabs"]
+                    _tabs_ok = (len(_tabs) in (3, 4, 5) and "笔记" in _tabs[0] and "翻译" in _tabs[1]
+                                and "会话" in _tabs[2]
+                                and (len(_tabs) < 4 or "列表" in _tabs[3])
+                                and (len(_tabs) < 5 or "注释" in _tabs[4]))
                     if h0["hidden"] or not (h0["notesHidden"] and h0["transHidden"]):
                         bad("W19 侧栏会话", "点「会话」没切到会话面板：%r" % (h0,))
-                    # 2026-11-25 起第四个页签「列表」也在这一叠里（同属性、可拖到四角）
-                    elif (len(h0["tabs"]) not in (3, 4) or "会话" not in h0["tabs"][2]
-                          or "笔记" not in h0["tabs"][0] or (len(h0["tabs"]) == 4 and "列表" not in h0["tabs"][3])):
-                        bad("W19 侧栏会话", "页签不是「笔记 / 翻译 / 会话（/ 列表）」：%r" % (h0["tabs"],))
+                    elif not _tabs_ok:
+                        bad("W19 侧栏会话", "页签不是「笔记 / 翻译 / 会话 / 列表 / 注释」：%r" % (_tabs,))
                     elif h0["hd"] != "本课程会话" or h0["ph"] != "只在本课程内提问…":
                         bad("W19 侧栏会话", "标题/输入框文案对不上设计稿：%r / %r"
                             % (h0["hd"], h0["ph"]))

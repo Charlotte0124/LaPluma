@@ -83,9 +83,10 @@ def ui_case(html: str) -> bool:
         'id="sideAnn"', 'id="annList"', 'id="annQ"', "layer.id = 'annhl'", "pop.id = 'annPop'",
         "ann: 'sideAnn'", "'ann'", "async function loadAnn", "function markAnnotations",
         "function paintAnn", "function annAtPoint", "function annHitRect", "function annJump", "function annPosition",
-        "function annStartDrag", "function annNoteFromText", "function annToNote", "function annAsk",
+        "function annFit", "function annClamp", "function annStartMove", "function annStartNoteDrag",
+        "function annNoteFromAnn", "function annNoteFromText", "function annToNote", "function annAsk",
         "function selHasPoint", ".tonote", ".askchat", "theme-fade", "body.read-mode .top",
-        "--ann:", "#annPop .ah .annterm", "it.form === 'en'",
+        "--ann:", "#annPop .ah .annterm", "it.form === 'en'", ".nitem.ann", "NP_PAGE",
     ]
     return all(x in html for x in need)
 
@@ -102,16 +103,21 @@ def main():
             html = open(os.path.join(ROOT, "ui", "index.html"), encoding="utf-8").read()
             bad_ui = ui_case(html.replace("pop.id = 'annPop'", "pop.id = 'annPopX'"))
             print(("[绿] " if not bad_ui else "[红] ") + "自测 B：删掉 #annPop，UI 检查必须红")
-            return 0 if (red and not bad_ui) else 1
+            bad_move = ui_case(html.replace("function annStartMove(", "function annMoveStart("))
+            print(("[绿] " if not bad_move else "[红] ") + "自测 C：删掉自由拖动，UI 检查必须红")
+            return 0 if (red and not bad_ui and not bad_move) else 1
 
         run_data(tmp)
         html = open(os.path.join(ROOT, "ui", "index.html"), encoding="utf-8").read()
         srv = open(os.path.join(ROOT, "ui", "server.py"), encoding="utf-8").read()
-        add(ui_case(html), "6/8 阅读页/侧栏接线齐全", "sideAnn / annhl / annPop / loadAnn / markAnnotations / paintAnn / annJump")
-        add('if u.path == "/api/annotations"' in srv, "7/8 服务端接口存在", "/api/annotations")
-        add("function annStartDrag" in html and "theme-fade" in html and "body.read-mode .top" in html,
-            "8/8 追问 / 存笔记拖拽 / 顶栏 / 主题过渡接线齐全",
-            "annStartDrag + .tonote/.askchat + body.read-mode .top + theme-fade")
+        add(ui_case(html), "6/9 阅读页/侧栏接线齐全", "sideAnn / annhl / annPop / loadAnn / markAnnotations / paintAnn / annJump")
+        add('if u.path == "/api/annotations"' in srv, "7/9 服务端接口存在", "/api/annotations")
+        add("function annStartNoteDrag" in html and "theme-fade" in html and "body.read-mode .top" in html,
+            "8/9 追问 / 存笔记拖拽 / 顶栏 / 主题过渡接线齐全",
+            "annStartNoteDrag + .tonote/.askchat + body.read-mode .top + theme-fade")
+        add("function annStartMove" in html and "function annClamp" in html and ".nitem.ann" in html and "NP_PAGE" in html,
+            "9/9 浮窗自由拖动 / 夹边 / 引用型笔记接线齐全",
+            "annStartMove + annClamp + .nitem.ann + NP_PAGE")
         red = [x for x in ROWS if not x[0]]
         print("结论：%d/%d" % (len(ROWS) - len(red), len(ROWS)))
         return 0 if not red else 1

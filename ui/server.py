@@ -1911,10 +1911,13 @@ class Handler(BaseHTTPRequestHandler):
                     text = str(note.get("text") or "").strip()
                     if not text:
                         return self._json({"ok": False, "error": "空笔记"}, 400)
-                    kind = "trans" if str(note.get("kind") or "") == "trans" else "self"
+                    # self = 自己写的；trans = 引用译文；ann = 从注释卡拖来的「引用」
+                    #   （2026-12-03 用户：「转换后的笔记索引原文指向原文，归类为引用」）
+                    _kind = str(note.get("kind") or "self").strip().lower()
+                    kind = _kind if _kind in ("trans", "ann") else "self"
                     color = str(note.get("c") or "").strip().lower()
                     if color not in NOTE_COLORS:
-                        color = "amber" if kind == "trans" else "green"
+                        color = "amber" if kind == "trans" else ("blue" if kind == "ann" else "green")
                     cur.append({"p": int(note.get("p") or 1), "text": text[:2000],
                                 # 2026-11-22 用户：记笔记的框里要带一段「引用的原文」（灰、不可改）。
                                 #   引用跟着笔记一起存，列表里也能看出这条是拿哪段话起的。
