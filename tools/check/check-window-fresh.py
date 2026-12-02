@@ -193,6 +193,11 @@ def main(argv=None) -> int:
             # ---- W1 窗口起来 ----
             try:
                 page.wait_for_selector("#tbar:not([hidden])", timeout=30000)
+                # 2026-12-03：标题条版本是 initBar() 里 fetch('/api/bootstrap') 后异步填的，
+                # 直接读会在 fetch 回来前拿到空串（截图里其实已经有 v1.9.27）。等它填上再读。
+                page.wait_for_function(
+                    "() => ((document.querySelector('#tbVer')||{}).textContent || '').trim().startsWith('v')",
+                    timeout=10000)
                 ver = (page.evaluate("(document.querySelector('#tbVer')||{}).textContent") or "").strip()
                 iswin = bool(page.evaluate("document.body.classList.contains('win')"))
                 left, top, w, h = cwr.rect_of(hwnd)
