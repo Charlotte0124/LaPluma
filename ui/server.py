@@ -2924,7 +2924,6 @@ FEED_URLS = [u.strip() for u in (
     os.environ.get("PLUMA_FEED_URLS") or os.environ.get("PLUMA_FEED_URL") or
     "https://raw.githubusercontent.com/Charlotte0124/LaPluma/main/feed/latest.json,"
     "https://raw.githack.com/Charlotte0124/LaPluma/main/feed/latest.json,"
-    "https://cdn.statically.io/gh/Charlotte0124/LaPluma/main/feed/latest.json,"
     "https://cdn.jsdelivr.net/gh/Charlotte0124/LaPluma@main/feed/latest.json"
 ).split(",") if u.strip()]
 UPDATE_DIR = os.path.join(USER_DIR, "update")
