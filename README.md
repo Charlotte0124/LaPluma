@@ -15,7 +15,7 @@
 
 <div align="center">
 
-<a href="https://github.com/Charlotte0124/LaPluma/releases/download/v1.0.0/LaPluma-1.0.0.zip"><img src="https://img.shields.io/badge/⬇_下载_v1.0.0-C8202C?style=for-the-badge&logo=windows&logoColor=white" height="40" alt="下载"></a>
+<a href="https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.0/LaPluma-2.0.0.zip"><img src="https://img.shields.io/badge/⬇_下载_v2.0.0-C8202C?style=for-the-badge&logo=windows&logoColor=white" height="40" alt="下载"></a>
 &nbsp;
 <a href="一键启动.ps1"><img src="https://img.shields.io/badge/▶_一键启动-2F7D4F?style=for-the-badge&logo=powershell&logoColor=white" height="40" alt="一键启动"></a>
 &nbsp;
@@ -30,7 +30,7 @@
 ![license](https://img.shields.io/badge/license-MIT-171714?style=flat-square)
 ![content](https://img.shields.io/badge/示例内容-CC_BY--NC_4.0-171714?style=flat-square)
 ![python](https://img.shields.io/badge/python-3.12-171714?style=flat-square)
-![version](https://img.shields.io/badge/version-1.0.0-171714?style=flat-square)
+![version](https://img.shields.io/badge/version-2.0.0-171714?style=flat-square)
 ![gates](https://img.shields.io/badge/三道门-绿才出门-C8202C?style=flat-square)
 ![offline](https://img.shields.io/badge/出_PDF-不需要密钥-2F7D4F?style=flat-square)
 
@@ -132,6 +132,8 @@ python engine\_make.py L01
 
 **平板 / 手机使用**：打开界面右上「上线」页 → 点击 **一键上线**，当场给出局域网地址与 8 位访问码；点击「关闭上线」或在运行主机上关闭窗口即断开。命令行等价写法为 `一键启动.ps1 -Lan` 或 `python ui\server.py --lan`，两者执行同一段代码。
 
+**平板端只读管理**：平板/手机能阅读讲义、记笔记、收藏、看会话；删除课程/讲次/文件、生成、导入、搬课程库、打开本机目录这些管理动作只允许在这台电脑上做（访问码也不放开）。
+
 **首次启动会进入配置向导**：选择模型版本（4.1 Flash / 4.1 Pro，两档）→ 填写 API 密钥（可跳过）→ 选择保存目录 → 完成。之后可随时在右上「设置」中修改；如需重看引导，进入设置点击「重看教学」。
 
 ## 界面
@@ -177,7 +179,7 @@ python engine\_make.py L01
 - **会话**：两个入口——阅读页侧栏「会话」页签（边读边问，v1.9.24 起），或抽屉底部「提问本课程 →」进入整门课的会话页；答案附节号与课件页码，讲次可多选，跨课件引用需显式开启
 - **导出笔记**：勾选消息 → 生成笔记 → 选择讲义（可多选）追加至末尾（默认本地整理，不消耗 token）
 - **生成**（分页二）：选择课程与讲次（可多选）→ 确认免责声明 → 开始；任务进入队列（可逐项取消），成功后自动移除，失败标红
-- **上线**（分页四）：一键上线 → 局域网地址 + 8 位访问码；数据全部留在本机
+- **上线**（分页四）：一键上线 → 局域网地址 + 8 位访问码；数据全部留在本机；平板端只读管理（阅读 / 笔记 / 收藏）
 - **设置**：模型版本（4.1 两档）、API 密钥、保存目录、账户余额、累计 token 与估算花费
 - **许可**：代码 MIT · 示例内容与截图 CC BY-NC 4.0（不可商用）· 文档正文 CC BY 4.0 · 名称与图标保留权利，边界见 [`NOTICE.md`](NOTICE.md)
 - **界面改动流程**：尚未实现的稿件在 [`docs/预览`](docs/预览/README.md)；修改 `ui\` 后需运行 `python tools\check\check-ui-preview.py`
@@ -250,7 +252,7 @@ A/B/C 三层可离线运行；仅「让模型撰写新内容」时才需要 D �
 <!-- 最近更新:begin（由 tools/sync-readme.py 生成，别手改） -->
 | 版本 | 日期 | 这一版做了什么 |
 |:--|:--|:--|
-| **v1.0.0** | 12-05 | 正式版：公开仓重建为 v1.0.0；修上线安全与多设备并发丢数据 |
+| **v2.0.0** | 12-05 | 正式版 2.0.0：公开仓重建；修上线安全与并发丢数据；平板端只读管理 |
 | **v1.9.27** | 12-03 | 注释卡改成可自由拖动的浮窗、侧栏卡可拖成引用笔记；讲义每节「讲法」改「章节引言」+ 列点重点 |
 | **v1.9.26** | 11-30 | 阅读器加「并排对照原件」：左讲义右原件，页码与缩放各自独立；出处只翻右侧；浅色白底不反相 |
 | **v1.9.25** | 11-29 | 修「一天内不再提醒」的确认提示；点完会看到「一天内不再提示」，24 小时内不再弹 |

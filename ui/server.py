@@ -133,7 +133,7 @@ HOST, PORT = "127.0.0.1", 8765
 #   每次打开/刷新阅读器都全量重传（本机无感，平板走 WiFi 明显）。
 #   index.html 必须仍走 no-store（改完界面要能立刻看到新版）。
 _STATIC_ETAG = {}
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 # v1.9.15 起分发只走文件夹（仓库目录 + 启动羽毛笔.cmd）；单文件 exe 已退役，见 AGENTS.md 六。
 APP_NAME = "羽毛笔 La Pluma"
 
@@ -1408,6 +1408,13 @@ def host_state() -> dict:
 _LAN_SRV = None
 _LAN_LOCK = threading.Lock()
 _STORE_LOCK = threading.RLock()   # 笔记/会话/收藏/配置/翻译历史的读改写必须串行
+# 局域网端（平板）不允许触发的本机管理动作；阅读、笔记、收藏、会话不在此列。
+REMOTE_BLOCKED = frozenset({
+    "/api/delete", "/api/generate", "/api/import", "/api/course/new",
+    "/api/move-originals", "/api/library", "/api/pick-dir", "/api/reveal",
+    "/api/note/export", "/api/classify",
+    "/api/translate/packs/download", "/api/translate/packs/delete",
+})
 _ACCESS_LOCK = threading.Lock()   # 访问码失败计数
 _ACCESS_FAIL = {}                 # ip -> [失败时间戳]
 
@@ -1949,6 +1956,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "访问码不对"}, 403)
             if not self._authed():
                 return self._json({"ok": False, "need_access": True, "error": "需要访问码"}, 401)
+            # 2026-12-05：平板只读——删除/生成/导入/搬库这类本机管理动作，
+            # 即使拿着访问码也不让从局域网发起；阅读、笔记、收藏、会话不受影响。
+            if self.client_address[0] not in ("127.0.0.1", "::1") and u.path in REMOTE_BLOCKED:
+                return self._json({"ok": False,
+                                   "error": "这是本机操作：平板端只能阅读、记笔记、收藏；删除/生成/导入/改课程库请到电脑上做"}, 403)
             if u.path == "/api/notes":
                 with _STORE_LOCK:
                     code = str(body.get("code") or DEFAULT_COURSE)
@@ -2918,7 +2930,7 @@ def _ver_num(s: str) -> tuple:
 # 用户原话：「看看有没有在线更新的方法 而不用跳转到 github（…直接一步跳转通过 CMD 下载）」
 #   「以后更新是要分资源包和 exe 本体了」——所以清单里 assets 分 exe / res 两类。
 FEED_SCHEMA = "lapluma-feed-v1"
-# 2026-11-17：四个源。实测 raw 发版后能拿旧值十几分钟（CDN 缓存），而 githack / statically
+# 2026-11-17：多源。实测 raw 发版后能拿旧值十几分钟（CDN 缓存），而 githack / jsDelivr
 #   立刻就是新的——多源取高版本正好治这个。顺序只影响延迟，不影响正确性。
 FEED_URLS = [u.strip() for u in (
     os.environ.get("PLUMA_FEED_URLS") or os.environ.get("PLUMA_FEED_URL") or
@@ -3000,7 +3012,7 @@ def _fetch_feed() -> dict:
     """读自建清单（多源**并发**读），取版本号最高的那个。
 
     为什么不是「第一个成功就返回」：CDN 会缓存旧清单（2026-11-17 实测：raw 还给 1.9.7、
-    jsDelivr 还给 1.9.5，而 githack / statically 已经是 1.9.8）——谁先到用谁，就可能把用户降级。
+    jsDelivr 还给 1.9.5，而 githack 已经是 1.9.8）——谁先到用谁，就可能把用户降级。
     为什么并发：四个源串行最坏 24 秒；并发也就一次往返（实测 ~0.6 s）。
     """
     from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FTimeout

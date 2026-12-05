@@ -194,7 +194,7 @@ def main(argv=None) -> int:
             try:
                 page.wait_for_selector("#tbar:not([hidden])", timeout=30000)
                 # 2026-12-03：标题条版本是 initBar() 里 fetch('/api/bootstrap') 后异步填的，
-                # 直接读会在 fetch 回来前拿到空串（截图里其实已经有 v1.9.27）。等它填上再读。
+                # 直接读会在 fetch 回来前拿到空串（截图里其实已经有版本号）。等它填上再读。
                 page.wait_for_function(
                     "() => ((document.querySelector('#tbVer')||{}).textContent || '').trim().startsWith('v')",
                     timeout=10000)
