@@ -361,7 +361,7 @@ def run_checks(raise_on_fail: bool = False) -> int:
         red += 0 if ok else 1
 
         # --- 多源取高版本：CDN 可能缓存旧清单，实测 jsDelivr 给 1.9.5 而 raw 已 1.9.7 ---
-        old_feed = dict(feed, latest="1.9.0", title="v1.9.0 · 旧缓存", assets={})
+        old_feed = dict(feed, latest="0.9.0", title="v0.9.0 · 旧缓存", assets={})
         open(os.path.join(pub, "feed_old.json"), "w", encoding="utf-8").write(
             json.dumps(old_feed, ensure_ascii=False))
         port5 = free_port()
@@ -396,7 +396,7 @@ def run_checks(raise_on_fail: bool = False) -> int:
         try:
             if wait_up(base6):
                 u6 = http_json(base6 + "/api/update?force=1")
-                ok6 = (str(u6.get("latest")) == "1.9.0" and u6.get("newer") is False
+                ok6 = (str(u6.get("latest")) == "0.9.0" and u6.get("newer") is False
                        and u6.get("older") is True)
                 note(ok6, "仓库比本机旧时回 older=true（设置页说「本机已更新」）",
                      "latest=%s newer=%s older=%s"
