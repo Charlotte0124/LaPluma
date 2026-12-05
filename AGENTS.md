@@ -298,7 +298,7 @@
 3. **主页用图跟着界面**：README 引用的 `docs\资产\*.png` 比 `ui\` 旧判黄，提醒重拍；图旧不许当没问题。
 4. **提交 / 推送不许 `--no-verify`**：钩子挡住就改判据或改代码。2026-11-25 的 `3e9e454` 用 `--no-verify` 越过钩子，CI 连红三次（GitHub 通知 13 条）。现在多了 `.githooks/pre-push`（占位防护 / 界面预览 / 主页版本三条）：提交能绕过，推送绕不过。
 
-**怎么验证它被执行**：`python tools\check\check-readme-fresh.py`（红 = 版本号或表对不上，黄 = 主页图旧）；`.githooks/pre-commit` 与 `.githooks/pre-push` 都接了它。CI 那一步还没接：2026-11-26 推不上去——这台机器的 token 缺 `workflow` 权限（`refusing to allow an OAuth App to create or update workflow`），等有 `workflow` 权限时再把 `checks.yml` 那一步加上。
+**怎么验证它被执行**：`python tools\check\check-readme-fresh.py`（红 = 版本号或表对不上，黄 = 主页图旧）；`.githooks/pre-commit` 与 `.githooks/pre-push` 都接了它。CI 那一步已接上（2026-12-05）：`.github\workflows\checks.yml` 跑 `python tools\run-ci.py`，与本地同一条命令、同一份清单（见 §二十六）。
 
 ## 二十二、截图一律白天（浅色）模式（2026-11-27 用户定）
 
@@ -358,3 +358,20 @@
 - `python -X utf8 tools\check\check-lecture-rules.py`（7 项：全英名称格式、图真画、图注、缺图不静默、章节引言标签、列点带出处）。
 - `$env:PLUMA_COURSE='DEMO'; python -X utf8 engine\_make.py D01 D02`：内容门 OK、版式门 OK，D02 仍 13 页；打开 PDF 第 3/6 页应看到「章节引言：」+ 两列重点。
 - 改任何一节的 `lec` 后必须重跑生成；只改 PDF 里的字不算改内容（PDF 是生成物）。
+
+## 二十六、CI 与本地跑同一份判据清单（2026-12-05 立）
+
+**为什么有这条**：2026-11-26 建 CI 时只挂了 4 条判据（占位防护 / 界面预览 / 按钮冲突 / 讲义规矩），另外十几种只在 `.githooks/pre-commit` 里跑。钩子是**每个克隆自己的** `core.hooksPath`，换机器、从网页或别的编辑器提交、或者推送前绕过一下，那一批就一条都没跑；两套清单还会各改各的、慢慢漂。2026-11-26 想补的时候推不上去（token 缺 `workflow` 权限），就一直搁着。
+
+1. **清单只有一份**：`tools\run-ci.py` 里的 `JOBS`。加判据 = 在那里加一行；CI 与本地同时生效，不另开第二份清单。
+2. **CI 只调这一条**：`.github\workflows\checks.yml` 的判据步骤就是 `python -X utf8 tools\run-ci.py`，不再逐条列脚本。
+3. **本地也跑同一条**：`python -X utf8 tools\run-ci.py`（约 25 秒）。`--list` 看清单、`--only <脚本>` 只跑一条、`--selftest` 造坏确认「红」会传出来。
+4. **不进这一套的**：真窗口 W1–W23（`check-window-real.py`）、注释卡真窗口（`check-annotation-ui.py`）、更新链路（`check-update.py`）——要真窗口 / 联网 / 花钱，仍是手动判据，别在 CI 里假装跑了。
+5. **跳过要写出来**：判据自己打印「跳过」时（例如 CI 上没有本机词表的 `check-privacy.py`），批跑器记「跳过」、单独列出，不并进绿。跳过 ≠ 通过。
+
+**怎么验证它被执行**：
+- `python -X utf8 tools\run-ci.py` → 结论行写「N 项 · 绿 N · 红 0 · 跳过 N」；本地有词表时隐私那条是绿的，CI 上是跳过的。
+- `python -X utf8 tools\run-ci.py --selftest` → 造坏 3 项（正常退出 / 非零退出 / 自带「跳过」）分别判绿、红、跳过，全按预期才算过。
+- `python -X utf8 tools\run-ci.py --only 不存在的脚本` → 退出码 2，不许静默当通过。
+- GitHub 上跑完看 Actions 的 job 日志：步骤名「判据全套 21 项」，末行结论要与本地同口径。
+
