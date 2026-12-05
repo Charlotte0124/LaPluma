@@ -1,27 +1,26 @@
 {
   "schema": "lapluma-feed-v1",
   "product": "LaPluma",
-  "latest": "1.0.0",
-  "title": "v1.0.0 · 正式版：公开仓重建为 v1.0.0",
+  "latest": "2.0.0",
+  "title": "v2.0.0 · 正式版：公开仓重建、上线加固、平板端只读管理",
   "released": "2026-12-05",
-  "summary": "正式版：公开仓重建为 v1.0.0；修上线安全与多设备并发丢数据",
+  "summary": "正式版 2.0.0：修上线安全与并发丢数据；平板端只能阅读/笔记/收藏",
   "notes": [
-    "正式版重建：公开仓以当前代码重建（0 个旧提交），版本号归到 1.0.0",
-    "上线安全：模型 / 密钥 / 保存目录 / 接口地址只许本机改（平板端只能改界面偏好）",
-    "多设备并发：笔记、会话、收藏、配置、翻译历史的读改写加锁，25 个并发写从 3/25 修到 25/25，不再互相覆盖",
-    "上线体验：局域网 http 下「复制」改走 execCommand 兜底",
-    "判据：26 个脚本与真窗口 22 项全绿",
-    "更新检查：去掉会长时间缓存旧清单的 statically 镜像"
+    "正式版重建：公开仓以当前代码重建，版本号 2.0.0（旧客户端也能收到新版）",
+    "上线安全：密钥/模型/保存目录/接口地址只许本机改；访问码错 8 次限流",
+    "平板只读：删除、生成、导入、搬课程库等管理动作只许本机做",
+    "多设备并发：笔记、会话、收藏、配置、翻译历史加锁，25 并发写 25/25 落盘",
+    "上线体验：复制有兜底、访问码可粘贴、换码自动回输码页、端口占用会直说"
   ],
-  "image": "https://raw.githubusercontent.com/Charlotte0124/LaPluma/v1.0.0/docs/版本速览/v1.0.0-正式版.png",
-  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v1.0.0",
+  "image": "https://raw.githubusercontent.com/Charlotte0124/LaPluma/v2.0.0/docs/版本速览/v2.0.0-正式版.png",
+  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v2.0.0",
   "assets": {
     "app": {
-      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v1.0.0/LaPluma-1.0.0.zip",
-      "size": 20472044,
-      "sha256": "9b1f66f1e27f15ac802181dcf40bdfe6601102c92fa1cc0399532c483dc20dcc",
-      "name": "LaPluma-1.0.0.zip"
+      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.0/LaPluma-2.0.0.zip",
+      "size": 0,
+      "sha256": "",
+      "name": "LaPluma-2.0.0.zip"
     }
   },
-  "_generated": "2026-12-05 17:43:51"
+  "_generated": "2026-12-05 18:00:00"
 }
