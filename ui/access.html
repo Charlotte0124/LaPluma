@@ -67,6 +67,18 @@ boxes.forEach((b, i) => {
     if (e.key === 'Enter') submit();
   });
 });
+// 2026-12-05：手机上粘 8 位码时，原来只留第 1 位；现在整段拆进 8 个框。
+boxes.forEach((b, i) => {
+  b.addEventListener('paste', e => {
+    const t = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\D/g, '').slice(0, 8);
+    if(!t) return;
+    e.preventDefault();
+    [...t].forEach((c, k) => { if(boxes[k]) boxes[k].value = c; });
+    const last = Math.min(t.length, 8) - 1;
+    if(last >= 0) boxes[last].focus();
+    if(t.length === 8) submit();
+  });
+});
 $('#go').onclick = submit;
 let busy = false;
 async function submit() {

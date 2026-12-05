@@ -17,6 +17,7 @@ import mimetypes
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -132,7 +133,7 @@ HOST, PORT = "127.0.0.1", 8765
 #   每次打开/刷新阅读器都全量重传（本机无感，平板走 WiFi 明显）。
 #   index.html 必须仍走 no-store（改完界面要能立刻看到新版）。
 _STATIC_ETAG = {}
-VERSION = "1.9.27"
+VERSION = "1.0.0"
 # v1.9.15 起分发只走文件夹（仓库目录 + 启动羽毛笔.cmd）；单文件 exe 已退役，见 AGENTS.md 六。
 APP_NAME = "羽毛笔 La Pluma"
 
@@ -1347,19 +1348,20 @@ def _lang_guess(text: str) -> str:
 
 
 def push_translate_history(src: str, dst: str, to: str, page: int) -> list:
-    try:
-        page_n = max(1, int(page or 1))
-    except Exception:  # noqa: BLE001
-        page_n = 1
-    item = {
-        "at": time.strftime("%Y-%m-%d %H:%M"),
-        "src": str(src or "")[:120],
-        "dst": str(dst or "")[:400],
-        "to": "en" if str(to or "").lower().startswith("en") else "zh",
-        "page": page_n,
-    }
-    items = ([item] + load_translate_history())[:TRANS_HISTORY_MAX]
-    _write_json(TRANS_HISTORY_PATH, items)
+    with _STORE_LOCK:
+        try:
+            page_n = max(1, int(page or 1))
+        except Exception:  # noqa: BLE001
+            page_n = 1
+        item = {
+            "at": time.strftime("%Y-%m-%d %H:%M"),
+            "src": str(src or "")[:120],
+            "dst": str(dst or "")[:400],
+            "to": "en" if str(to or "").lower().startswith("en") else "zh",
+            "page": page_n,
+        }
+        items = ([item] + load_translate_history())[:TRANS_HISTORY_MAX]
+        _write_json(TRANS_HISTORY_PATH, items)
     return items
 
 
@@ -1405,6 +1407,15 @@ def host_state() -> dict:
 #   而现在只在用户真的点「一键上线」时才碰外部网络，提示出现在该出现的时刻。
 _LAN_SRV = None
 _LAN_LOCK = threading.Lock()
+_STORE_LOCK = threading.RLock()   # 笔记/会话/收藏/配置/翻译历史的读改写必须串行
+_ACCESS_LOCK = threading.Lock()   # 访问码失败计数
+_ACCESS_FAIL = {}                 # ip -> [失败时间戳]
+
+
+class _LanHTTPServer(ThreadingHTTPServer):
+    """局域网监听：端口占用必须报错，不能像 SO_REUSEADDR 那样假装绑上。"""
+    allow_reuse_address = False
+    daemon_threads = True
 
 
 def start_lan() -> dict:
@@ -1417,10 +1428,27 @@ def start_lan() -> dict:
         if not ip or ip.startswith("127."):
             raise RuntimeError("这台电脑没有局域网地址（没连 WiFi / 网线？）")
         ACCESS_CODE = new_access_code()
-        srv = ThreadingHTTPServer((ip, PORT), Handler)
+        # 2026-12-05：allow_reuse_address 在 Windows 上会让「端口已被占用」也绑定成功，
+        # 界面显示已上线、实际连不上。这里关掉复用，并在起来后真连一次自检。
+        try:
+            srv = _LanHTTPServer((ip, PORT), Handler)
+        except OSError as e:
+            ACCESS_CODE = ""
+            raise RuntimeError("端口 %d 被占用（%s）；关掉占用它的程序再点上线" % (PORT, e))
+        try:
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            probe = socket.create_connection((ip, PORT), 3)
+            probe.close()
+        except OSError as e:
+            try:
+                srv.shutdown()
+                srv.server_close()
+            except Exception:  # noqa: BLE001
+                pass
+            ACCESS_CODE = ""
+            raise RuntimeError("上线自检失败：%s:%d 连不上（%s）" % (ip, PORT, e))
         LAN = True
         _LAN_SRV = srv
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             _write_json(HOST_PATH, {"code": ACCESS_CODE, "at": time.strftime("%Y-%m-%d %H:%M"),
                                    "port": PORT, "ip": ip})
@@ -1435,11 +1463,19 @@ def stop_lan() -> dict:
     with _LAN_LOCK:
         srv = _LAN_SRV
         _LAN_SRV = None
+        # 2026-12-05：先把监听真正关掉，再清 LAN/访问码。原来先清状态、socket 后关，
+        # 关闭的一瞬间会有 1 个请求被当成「没开上线」直接放行（实测可复现）。
+        if srv is not None:
+            try:
+                srv.shutdown()
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                srv.server_close()
+            except Exception:  # noqa: BLE001
+                pass
         LAN = False
         ACCESS_CODE = ""
-        if srv is not None:
-            threading.Thread(target=srv.shutdown, daemon=True).start()
-            threading.Thread(target=srv.server_close, daemon=True).start()
     return host_state()
 
 
@@ -1896,60 +1932,73 @@ class Handler(BaseHTTPRequestHandler):
                 # 平板输码：对一次就给 12 小时的 cookie；码本身只在本机打印
                 if not LAN:
                     return self._json({"ok": False, "error": "这台电脑没开上线模式（要用 --lan 启动）"}, 400)
+                now = time.time()
+                ip = self.client_address[0]
+                with _ACCESS_LOCK:
+                    fails = [t for t in _ACCESS_FAIL.get(ip, []) if now - t < 60]
+                    _ACCESS_FAIL[ip] = fails
+                # 2026-12-05：8 位码否则可在局域网里被慢慢穷举；每 IP 每分钟最多 8 次错。
+                if len(fails) >= 8:
+                    return self._json({"ok": False, "error": "尝试次数过多，请等 60 秒再试"}, 429)
                 if str(body.get("code") or "").strip() == ACCESS_CODE and ACCESS_CODE:
+                    with _ACCESS_LOCK:
+                        _ACCESS_FAIL.pop(ip, None)
                     return self._set_access_cookie()
+                with _ACCESS_LOCK:
+                    _ACCESS_FAIL.setdefault(ip, []).append(now)
                 return self._json({"ok": False, "error": "访问码不对"}, 403)
             if not self._authed():
                 return self._json({"ok": False, "need_access": True, "error": "需要访问码"}, 401)
             if u.path == "/api/notes":
-                code = str(body.get("code") or DEFAULT_COURSE)
-                doc = str(body.get("doc") or "")
-                cur = load_notes(code, doc)["notes"]
-                act = str(body.get("action") or "add")
-                if act == "add":
-                    note = body.get("note") or {}
-                    text = str(note.get("text") or "").strip()
-                    if not text:
-                        return self._json({"ok": False, "error": "空笔记"}, 400)
-                    # self = 自己写的；trans = 引用译文；ann = 从注释卡拖来的「引用」
-                    #   （2026-12-03 用户：「转换后的笔记索引原文指向原文，归类为引用」）
-                    _kind = str(note.get("kind") or "self").strip().lower()
-                    kind = _kind if _kind in ("trans", "ann") else "self"
-                    color = str(note.get("c") or "").strip().lower()
-                    if color not in NOTE_COLORS:
-                        color = "amber" if kind == "trans" else ("blue" if kind == "ann" else "green")
-                    cur.append({"p": int(note.get("p") or 1), "text": text[:2000],
-                                # 2026-11-22 用户：记笔记的框里要带一段「引用的原文」（灰、不可改）。
-                                #   引用跟着笔记一起存，列表里也能看出这条是拿哪段话起的。
-                                "q": str(note.get("q") or "")[:600],
-                                # 引用译文时的原文：PDF 上能高亮的是原句，译文在 PDF 里没有
-                                "qs": str(note.get("qs") or "")[:600],
-                                # self = 自己写的；trans = 引用译文（列表里用不同颜色区分）
-                                "kind": kind,
-                                # 颜色键（green/amber/blue/purple/red）：标签与 PDF 高亮同色
-                                "c": color,
-                                "at": time.strftime("%Y-%m-%d %H:%M"),
-                                "hhmm": time.strftime("%H:%M")})
-                elif act == "color":
-                    # 2026-11-23 用户：右键笔记换颜色
-                    i = int(body.get("index", -1))
-                    color = str(body.get("color") or "").strip().lower()
-                    if not (0 <= i < len(cur)):
-                        return self._json({"ok": False, "error": "没有这一条"}, 400)
-                    if color not in NOTE_COLORS:
-                        return self._json({"ok": False, "error": "没有这个颜色：%s" % color}, 400)
-                    cur[i]["c"] = color
-                elif act == "del":
-                    i = int(body.get("index", -1))
-                    if not (0 <= i < len(cur)):
-                        return self._json({"ok": False, "error": "没有这一条"}, 400)
-                    cur.pop(i)
-                elif act == "clear":
-                    cur = []
-                else:
-                    return self._json({"ok": False, "error": "未知动作：%s" % act}, 400)
-                n = save_notes(code, cur, doc)
-                return self._json({"ok": True, "notes": cur, "count": n})
+                with _STORE_LOCK:
+                    code = str(body.get("code") or DEFAULT_COURSE)
+                    doc = str(body.get("doc") or "")
+                    cur = load_notes(code, doc)["notes"]
+                    act = str(body.get("action") or "add")
+                    if act == "add":
+                        note = body.get("note") or {}
+                        text = str(note.get("text") or "").strip()
+                        if not text:
+                            return self._json({"ok": False, "error": "空笔记"}, 400)
+                        # self = 自己写的；trans = 引用译文；ann = 从注释卡拖来的「引用」
+                        #   （2026-12-03 用户：「转换后的笔记索引原文指向原文，归类为引用」）
+                        _kind = str(note.get("kind") or "self").strip().lower()
+                        kind = _kind if _kind in ("trans", "ann") else "self"
+                        color = str(note.get("c") or "").strip().lower()
+                        if color not in NOTE_COLORS:
+                            color = "amber" if kind == "trans" else ("blue" if kind == "ann" else "green")
+                        cur.append({"p": int(note.get("p") or 1), "text": text[:2000],
+                                    # 2026-11-22 用户：记笔记的框里要带一段「引用的原文」（灰、不可改）。
+                                    #   引用跟着笔记一起存，列表里也能看出这条是拿哪段话起的。
+                                    "q": str(note.get("q") or "")[:600],
+                                    # 引用译文时的原文：PDF 上能高亮的是原句，译文在 PDF 里没有
+                                    "qs": str(note.get("qs") or "")[:600],
+                                    # self = 自己写的；trans = 引用译文（列表里用不同颜色区分）
+                                    "kind": kind,
+                                    # 颜色键（green/amber/blue/purple/red）：标签与 PDF 高亮同色
+                                    "c": color,
+                                    "at": time.strftime("%Y-%m-%d %H:%M"),
+                                    "hhmm": time.strftime("%H:%M")})
+                    elif act == "color":
+                        # 2026-11-23 用户：右键笔记换颜色
+                        i = int(body.get("index", -1))
+                        color = str(body.get("color") or "").strip().lower()
+                        if not (0 <= i < len(cur)):
+                            return self._json({"ok": False, "error": "没有这一条"}, 400)
+                        if color not in NOTE_COLORS:
+                            return self._json({"ok": False, "error": "没有这个颜色：%s" % color}, 400)
+                        cur[i]["c"] = color
+                    elif act == "del":
+                        i = int(body.get("index", -1))
+                        if not (0 <= i < len(cur)):
+                            return self._json({"ok": False, "error": "没有这一条"}, 400)
+                        cur.pop(i)
+                    elif act == "clear":
+                        cur = []
+                    else:
+                        return self._json({"ok": False, "error": "未知动作：%s" % act}, 400)
+                    n = save_notes(code, cur, doc)
+                    return self._json({"ok": True, "notes": cur, "count": n})
             if u.path == "/api/note/export":
                 # 07：选中对话 / 侧栏笔记 → 整理成笔记页 → 追加到指定 PDF 末尾（另存副本）
                 # 2026-11-17：改成可多选（targets）。用户原话「添加笔记可以选多个」——
@@ -2131,29 +2180,30 @@ class Handler(BaseHTTPRequestHandler):
                                    "moved": moved, "skipped": skipped})
 
             if u.path == "/api/course/new":
-                # 2026-11-19：以前界面没有「新建课程」，用户只能把原件都导进 DEMO。
-                code = _safe_code(str(body.get("code") or "").strip())
-                title = str(body.get("title") or "").strip() or code
-                if not code or code in ("_", "__"):
-                    return self._json({"ok": False, "error": "课程代号不能为空"}, 400)
-                if any(c["code"] == code for c in discover_courses()):
-                    return self._json({"ok": False, "error": "课程已存在：%s" % code}, 400)
-                d = paths.data(code)
-                try:
-                    for sub in ("_lessons", "01_讲义", "06_笔记", "00_原件"):
-                        os.makedirs(os.path.join(d, sub), exist_ok=True)
-                    # 2026-11-22：新建课程写进**不进 git** 的 courses.local.json，
-                    #   仓里的 courses.json 只留 DEMO（真实课程名不进公开仓）。
-                    local_path = paths.data("courses.local.json")
-                    local = _read_json(local_path, {})
-                    if not isinstance(local, dict):
-                        local = {}
-                    local[code] = {"title": title, "en": "", "desc": str(body.get("desc") or ""),
-                                   "reader": "大学"}
-                    _write_json(local_path, local)
-                except Exception as e:  # noqa: BLE001
-                    return self._json({"ok": False, "error": "新建课程失败：%r" % (e,)}, 500)
-                return self._json({"ok": True, "code": code, "title": title})
+                with _STORE_LOCK:
+                    # 2026-11-19：以前界面没有「新建课程」，用户只能把原件都导进 DEMO。
+                    code = _safe_code(str(body.get("code") or "").strip())
+                    title = str(body.get("title") or "").strip() or code
+                    if not code or code in ("_", "__"):
+                        return self._json({"ok": False, "error": "课程代号不能为空"}, 400)
+                    if any(c["code"] == code for c in discover_courses()):
+                        return self._json({"ok": False, "error": "课程已存在：%s" % code}, 400)
+                    d = paths.data(code)
+                    try:
+                        for sub in ("_lessons", "01_讲义", "06_笔记", "00_原件"):
+                            os.makedirs(os.path.join(d, sub), exist_ok=True)
+                        # 2026-11-22：新建课程写进**不进 git** 的 courses.local.json，
+                        #   仓里的 courses.json 只留 DEMO（真实课程名不进公开仓）。
+                        local_path = paths.data("courses.local.json")
+                        local = _read_json(local_path, {})
+                        if not isinstance(local, dict):
+                            local = {}
+                        local[code] = {"title": title, "en": "", "desc": str(body.get("desc") or ""),
+                                       "reader": "大学"}
+                        _write_json(local_path, local)
+                    except Exception as e:  # noqa: BLE001
+                        return self._json({"ok": False, "error": "新建课程失败：%r" % (e,)}, 500)
+                    return self._json({"ok": True, "code": code, "title": title})
 
             if u.path == "/api/import":
                 # 2026-11-17 用户：「他怎么只有保存的地方，没让我能丢进去的地方」
@@ -2325,68 +2375,80 @@ class Handler(BaseHTTPRequestHandler):
                                        "library": paths.LIBRARY_DEFAULT})
                 return self._json({"ok": False, "error": "不认识的 action：%s" % act}, 400)
             if u.path == "/api/config":
-                cfg = load_cfg()
-                for k in ("model", "save_dir", "base_url", "provider"):
-                    if body.get(k):
-                        v = str(body[k])
-                        if k == "save_dir" and ("?" in v or "\ufffd" in v):
-                            return self._json({"ok": False,
-                                               "error": "保存目录里有 ? 或乱码字符，像是编码坏了；请重填"}, 400)
-                        cfg[k] = v
-                if body.get("api_key"):
-                    key = str(body["api_key"]).strip()
-                    if not key.startswith("sk-"):
-                        return self._json({"ok": False, "error": "key 应以 sk- 开头"}, 400)
-                    cfg["api_key"] = key
-                if body.get("wizard_done") is not None:
-                    cfg["wizard_done"] = bool(body["wizard_done"])
-                # 2026-11-21 用户：「软件要保留用户的设定（例如我是夜间关闭了软件的 打开也是要
-                #   黑夜模式的）」。界面偏好原来只存 localStorage，而 localStorage 是按
-                #   http://127.0.0.1:<端口> 分家的——端口一变（上一个实例还占着 8765）就全丢。
-                #   现在跟模型/保存目录一起存进本机配置，端口换了一样在。
-                if body.get("translate_engine"):
-                    eng = str(body["translate_engine"]).strip().lower()
-                    if eng not in ("auto", "online", "offline"):
-                        return self._json({"ok": False, "error": "翻译引擎只能是 auto / online / offline"}, 400)
-                    cfg["translate_engine"] = eng
-                if isinstance(body.get("ui"), dict):
-                    ui = dict(cfg.get("ui") or {})
-                    for k, v in body["ui"].items():
-                        k = str(k)[:40]
-                        if v is None or isinstance(v, (str, int, float, bool)):
-                            ui[k] = v[:400] if isinstance(v, str) else v
-                    cfg["ui"] = ui
-                save_cfg(cfg)
-                return self._json({"ok": True, "configured": bool(cfg["api_key"])})
+                # 2026-12-05：模型/密钥/保存目录/接口地址只许本机改。局域网端（拿访问码的人）
+                # 只能改界面偏好；否则可把 base_url 指向别处，把主机 key 顺手送出去。
+                if self.client_address[0] not in ("127.0.0.1", "::1"):
+                    risky = [k for k in ("model", "save_dir", "base_url", "provider",
+                                         "api_key", "wizard_done", "translate_engine")
+                             if k in body]
+                    if risky:
+                        return self._json({"ok": False,
+                                           "error": "只能在这台电脑上改模型/密钥/保存目录/翻译引擎；平板端只能改界面偏好"}, 403)
+                with _STORE_LOCK:
+                    cfg = load_cfg()
+                    for k in ("model", "save_dir", "base_url", "provider"):
+                        if body.get(k):
+                            v = str(body[k])
+                            if k == "save_dir" and ("?" in v or "\ufffd" in v):
+                                return self._json({"ok": False,
+                                                   "error": "保存目录里有 ? 或乱码字符，像是编码坏了；请重填"}, 400)
+                            cfg[k] = v
+                    if body.get("api_key"):
+                        key = str(body["api_key"]).strip()
+                        if not key.startswith("sk-"):
+                            return self._json({"ok": False, "error": "key 应以 sk- 开头"}, 400)
+                        cfg["api_key"] = key
+                    if body.get("wizard_done") is not None:
+                        cfg["wizard_done"] = bool(body["wizard_done"])
+                    # 2026-11-21 用户：「软件要保留用户的设定（例如我是夜间关闭了软件的 打开也是要
+                    #   黑夜模式的）」。界面偏好原来只存 localStorage，而 localStorage 是按
+                    #   http://127.0.0.1:<端口> 分家的——端口一变（上一个实例还占着 8765）就全丢。
+                    #   现在跟模型/保存目录一起存进本机配置，端口换了一样在。
+                    if body.get("translate_engine"):
+                        eng = str(body["translate_engine"]).strip().lower()
+                        if eng not in ("auto", "online", "offline"):
+                            return self._json({"ok": False, "error": "翻译引擎只能是 auto / online / offline"}, 400)
+                        cfg["translate_engine"] = eng
+                    if isinstance(body.get("ui"), dict):
+                        ui = dict(cfg.get("ui") or {})
+                        for k, v in body["ui"].items():
+                            k = str(k)[:40]
+                            if v is None or isinstance(v, (str, int, float, bool)):
+                                ui[k] = v[:400] if isinstance(v, str) else v
+                        cfg["ui"] = ui
+                    save_cfg(cfg)
+                    return self._json({"ok": True, "configured": bool(cfg["api_key"])})
             if u.path == "/api/session":
-                # 追加 / 清空：前端提问成功后把问答两边都落盘，关掉再开还在
-                code = str(body.get("code") or DEFAULT_COURSE)
-                act = str(body.get("action") or "append")
-                sess = load_session(code)
-                if act == "clear":
-                    sess["messages"] = []
-                    return self._json({"ok": True, "cleared": True, "count": save_session(code, sess)})
-                msg = body.get("message") or {}
-                text = str(msg.get("text") or "").strip()
-                if not text:
-                    return self._json({"ok": False, "error": "空消息"}, 400)
-                sess["messages"].append({
-                    "role": str(msg.get("role") or "user"),
-                    "text": text[:4000],
-                    "refs": msg.get("refs") or [],
-                    "meta": str(msg.get("meta") or ""),
-                    "at": time.strftime("%H:%M"),
-                })
-                return self._json({"ok": True, "count": save_session(code, sess)})
+                with _STORE_LOCK:
+                    # 追加 / 清空：前端提问成功后把问答两边都落盘，关掉再开还在
+                    code = str(body.get("code") or DEFAULT_COURSE)
+                    act = str(body.get("action") or "append")
+                    sess = load_session(code)
+                    if act == "clear":
+                        sess["messages"] = []
+                        return self._json({"ok": True, "cleared": True, "count": save_session(code, sess)})
+                    msg = body.get("message") or {}
+                    text = str(msg.get("text") or "").strip()
+                    if not text:
+                        return self._json({"ok": False, "error": "空消息"}, 400)
+                    sess["messages"].append({
+                        "role": str(msg.get("role") or "user"),
+                        "text": text[:4000],
+                        "refs": msg.get("refs") or [],
+                        "meta": str(msg.get("meta") or ""),
+                        "at": time.strftime("%H:%M"),
+                    })
+                    return self._json({"ok": True, "count": save_session(code, sess)})
             if u.path == "/api/favorites":
-                code = str(body.get("code", ""))
-                fav = _read_json(FAV_PATH, {"codes": []})
-                codes = set(fav.get("codes", []))
-                if not code:
-                    return self._json({"ok": False, "error": "缺 code"}, 400)
-                codes.symmetric_difference_update({code})
-                _write_json(FAV_PATH, {"codes": sorted(codes)})
-                return self._json({"ok": True, "fav": code in codes})
+                with _STORE_LOCK:
+                    code = str(body.get("code", ""))
+                    fav = _read_json(FAV_PATH, {"codes": []})
+                    codes = set(fav.get("codes", []))
+                    if not code:
+                        return self._json({"ok": False, "error": "缺 code"}, 400)
+                    codes.symmetric_difference_update({code})
+                    _write_json(FAV_PATH, {"codes": sorted(codes)})
+                    return self._json({"ok": True, "fav": code in codes})
             if u.path == "/api/delete":
                 # 2026-11-17：讲次 / 成品 / 原件 / 整门课 四种删除。全部移入 _trash，不真删。
                 kind = str(body.get("kind") or "").strip()

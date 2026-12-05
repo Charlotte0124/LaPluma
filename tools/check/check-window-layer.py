@@ -9,7 +9,7 @@ r"""check-window-layer.py — 窗口/列表层的三条判据（2026-11-22）
   2 已成稿隐藏：后端 lesson_meta 必须**按磁盘事实**算出 done（原件在 + 成品在），
      生成列表滤掉这些讲；重做入口只在课件成品行的「重新生成」。
   4 滚动条槽固定：#appScroll 用 scrollbar-gutter:stable（不然「刚好过一屏」时界面上下抖、底边闪白条）
-  3 干净启动器：F:/DSH/apps/羽毛笔 只能有一个纯 ASCII 的 .cmd，靠 %~dp0 + 通配符找
+  3 干净启动器：C:/LaPluma/启动器 只能有一个纯 ASCII 的 .cmd，靠 %~dp0 + 通配符找
      .. 下的 LaPluma 的 .ps1；混进别的文件或中文内容，双击就会没反应。
 
 真窗口里的量测不在这里（那要弹窗口、约 40 秒）：见 tools/check/check-window-real.py，

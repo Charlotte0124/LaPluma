@@ -1527,6 +1527,30 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
 
 <script type="module">
 const $ = s => document.querySelector(s);
+/* 2026-12-05：局域网是 http，不是安全上下文，navigator.clipboard 不可用；
+   退回 textarea + execCommand，平板上的「复制」不再必然失败。 */
+async function copyText(t){
+  t = String(t == null ? '' : t);
+  try{ if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(t); return true; } }catch(e){}
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.setAttribute('readonly','');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  }catch(e){ return false; }
+}
+/* 关掉再开换码 / 12 小时到期时，任何接口 401 都回输码页，不留一个「看着能用、点啥都失败」的页面。 */
+const _plumaFetch = window.fetch.bind(window);
+window.fetch = async function(...args){
+  const r = await _plumaFetch(...args);
+  if(r.status === 401){
+    let j = null;
+    try{ j = await r.clone().json(); }catch(e){}
+    if(j && j.need_access && location.pathname !== '/access.html'){ location.replace('/access.html'); }
+  }
+  return r;
+};
 const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 /* 轻量 Markdown：粗体 / 行内代码 / 代码块 / 标题 / 列表 / 引用 / 段落。
    2026-11-23 用户：「AI 回复的文字也太乱了吧 一坨的」——旧实现只把换行换成 <br>，
@@ -4987,8 +5011,8 @@ function renderTransResult(text, page){
       '<button class="btn" id="trNote">引用翻译记成笔记</button></div>';
   const cp = $('#trCopy');
   if(cp) cp.onclick = async () => {
-    try{ await navigator.clipboard.writeText(body); toast('译文已复制'); }
-    catch(e){ toast('复制失败，请手动选中'); }
+    if(await copyText(body)) toast('译文已复制');
+    else toast('复制失败，请手动选中');
   };
   const nn = $('#trNote');
   if(nn) nn.onclick = () => transNote(body, page || RD.page);
@@ -5711,8 +5735,8 @@ async function renderHost(){
   if($('#lanOn')) $('#lanOn').onclick = () => setLan(true);
   if($('#lanOff')) $('#lanOff').onclick = () => setLan(false);
   if($('#lanCopy')) $('#lanCopy').onclick = async () => {
-    try{ await navigator.clipboard.writeText(code); toast('访问码已复制'); }
-    catch(e){ toast('复制失败，请手动输入：'+code); }
+    if(await copyText(code)) toast('访问码已复制');
+    else toast('复制失败，请手动输入：'+code);
   };
   $('#term').innerHTML = h.lan ? `
     <div><span class="ps">PS</span> 一键上线（界面按钮）</div>

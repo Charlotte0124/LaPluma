@@ -89,7 +89,7 @@ def path_terms(rel, terms):
 
 def selftest():
     """先证明它会红：路径与内容各造一个坏例，再跑两个好例。"""
-    a, b = "CS" + "340", "线性" + "代数"      # 拼出来，免得这个判据自己把真名写进公开仓
+    a, b = "ABC" + "123", "示例" + "课程"      # 自测只用假名，判据自己也不能把真名写进公开仓
     terms = [a, b]
     cases = [(a + "/01_讲义/.gitkeep", True),
              ("DEMO/01_讲义/.gitkeep", False),

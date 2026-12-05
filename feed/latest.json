@@ -1,27 +1,26 @@
 {
   "schema": "lapluma-feed-v1",
   "product": "LaPluma",
-  "latest": "1.9.27",
-  "title": "v1.9.27 · 注释卡改成可自由拖动的浮窗、侧栏卡可拖成引用笔记",
-  "released": "2026-12-03",
-  "summary": "注释卡改成可自由拖动的浮窗、侧栏卡可拖成引用笔记；讲义每节「讲法」改「章节引言」+ 列点重点",
+  "latest": "1.0.0",
+  "title": "v1.0.0 · 正式版：公开仓重建为 v1.0.0",
+  "released": "2026-12-05",
+  "summary": "正式版：公开仓重建为 v1.0.0；修上线安全与多设备并发丢数据",
   "notes": [
-    "注释卡浮窗：卡片改成 fixed 悬浮层，按住卡头可拖到窗口任意位置，拖出视口会夹回",
-    "引用笔记：按住侧栏注释卡拖到「笔记」页签或笔记面板，生成 kind=ann 的「引用」笔记",
-    "压力与窗口适配：新增真窗口判据 14 项，覆盖 240 张注释卡、1300 字解释、260px 侧栏、780×620 与最小窗口",
-    "章节引言：讲义每节开头的「讲法」改名「章节引言：」，一小段说清这一节讲什么，下面两条本节重点，每条带课件 p.N 或 §节号",
-    "生成与内容门：engine/_draft.py 的中英文提示词与 JSON 样例要求 lec_points",
-    "判据：check-annotation-ui 14/14、真窗口 check-window-real 22/22、check-annotations 9/9（selftest 三坏例全红）、check"
+    "正式版重建：公开仓以当前代码重建（0 个旧提交），版本号归到 1.0.0",
+    "上线安全：模型 / 密钥 / 保存目录 / 接口地址只许本机改（平板端只能改界面偏好）",
+    "多设备并发：笔记、会话、收藏、配置、翻译历史的读改写加锁，25 个并发写从 3/25 修到 25/25，不再互相覆盖",
+    "上线体验：局域网 http 下「复制」改走 execCommand 兜底",
+    "判据：26 个脚本与真窗口 22 项全绿"
   ],
-  "image": "https://raw.githubusercontent.com/Charlotte0124/LaPluma/v1.9.27/docs/版本速览/v1.9.27-注释卡-引用笔记-章节引言.png",
-  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v1.9.27",
+  "image": "https://raw.githubusercontent.com/Charlotte0124/LaPluma/v1.0.0/docs/版本速览/v1.0.0-正式版.png",
+  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v1.0.0",
   "assets": {
     "app": {
-      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v1.9.27/LaPluma-1.9.27.zip",
-      "size": 20230302,
-      "sha256": "d56917c330d387e88232ace410c65c33a29ce366bc31da6d56908c123db663d8",
-      "name": "LaPluma-1.9.27.zip"
+      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v1.0.0/LaPluma-1.0.0.zip",
+      "size": 20471974,
+      "sha256": "51862e73702927fc84a2d289ce83ded6a30becfaf511e4b0459ef4f62ffd4a60",
+      "name": "LaPluma-1.0.0.zip"
     }
   },
-  "_generated": "2026-12-03 03:46:00"
+  "_generated": "2026-12-05 17:29:22"
 }

@@ -6,7 +6,7 @@
 读取顺序（命中即用）：
   1. 环境变量 PLUMA_API_KEY（可同时给 PLUMA_BASE_URL / PLUMA_MODEL）
   2. 本机配置 %USERPROFILE%\\.pluma\\api.json
-  3. PRTS 侧密钥文件 PRTS\\projects\\课程\\ops\\secrets\\api.json（本机开发默认）
+  3. 本机工作台侧的密钥文件（开发环境默认）
   4. 界面里手填（由上层传进来，只落本机，不写仓）
 
 用法：
@@ -71,12 +71,12 @@ def _user_dir() -> str:
 
 USER_CFG = os.path.join(_user_dir(), "api.json")
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# PRTS 侧密钥文件的相对位置（仓外，禁止提交）
+# 本机工作台密钥文件的相对位置（仓外，禁止提交）
 _SECRET_TAIL = ("projects", "课程", "ops", "secrets", "api.json")
 
 
 def _app_roots() -> list:
-    """可能「站在 PRTS 旁边」的目录：冻结点 = exe 所在目录，源码 = 仓根。"""
+    """可能「站在工作台旁边」的目录：冻结点 = exe 所在目录，源码 = 仓根。"""
     out = []
     for r in ((os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else ""),
               _ROOT):
@@ -86,13 +86,12 @@ def _app_roots() -> list:
 
 
 def secret_candidates() -> list:
-    """按「离得最近」的顺序列出可能藏 key 的 PRTS 密钥文件。
+    """按「离得最近」的顺序列出可能藏 key 的本机工作台密钥文件。
 
-    为什么不是一条写死的相对路径：2026-11-19 把 LaPluma 从 `F:\\DSH\\work\\…` 挪到
-    `F:\\DSH\\apps\\LaPluma` 之后，原来那条 `..\\Project\\PRTS\\…` 指向了不存在的
-    `F:\\DSH\\apps\\Project\\PRTS\\…`；界面只显示「未配置模型」，点生成就报
-    「找不到 API key」。软件位置一变就再坏一次，所以改成从自己所在的目录往上找几层，
-    两种常见摆法（`<p>\\work\\Project\\PRTS`、`<p>\\Project\\PRTS`）都试。
+    为什么不是一条写死的相对路径：程序目录曾经挪过一次，原来那条写死的相对路径
+    指向了不存在的位置；界面只显示「未配置模型」，点生成就报「找不到 API key」。
+    软件位置一变就再坏一次，所以改成从自己所在的目录往上找几层，两种常见的
+    目录摆法都试。
     环境变量 PLUMA_PRTS_SECRETS 仍然优先，可以指任意路径。
     """
     cands = []
