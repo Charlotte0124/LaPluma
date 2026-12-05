@@ -1,0 +1,26 @@
+{
+  "schema": "lapluma-feed-v1",
+  "product": "LaPluma",
+  "latest": "1.0.0",
+  "title": "v1.0.0 · 正式版：公开仓重建为 v1.0.0",
+  "released": "2026-12-05",
+  "summary": "正式版：公开仓重建为 v1.0.0；修上线安全与多设备并发丢数据",
+  "notes": [
+    "正式版重建：公开仓以当前代码重建（0 个旧提交），版本号归到 1.0.0",
+    "上线安全：模型 / 密钥 / 保存目录 / 接口地址只许本机改（平板端只能改界面偏好）",
+    "多设备并发：笔记、会话、收藏、配置、翻译历史的读改写加锁，25 个并发写从 3/25 修到 25/25，不再互相覆盖",
+    "上线体验：局域网 http 下「复制」改走 execCommand 兜底",
+    "判据：26 个脚本与真窗口 22 项全绿"
+  ],
+  "image": "https://raw.githubusercontent.com/Charlotte0124/LaPluma/v1.0.0/docs/版本速览/v1.0.0-正式版.png",
+  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v1.0.0",
+  "assets": {
+    "app": {
+      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v1.0.0/LaPluma-1.0.0.zip",
+      "size": 20471974,
+      "sha256": "c1b8f3d6e5adc9e510b89a8d060d66af215b730686d074322b30ca916f80cb13",
+      "name": "LaPluma-1.0.0.zip"
+    }
+  },
+  "_generated": "2026-12-05 17:30:19"
+}
