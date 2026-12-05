@@ -27,8 +27,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"    # check-inline-js 要 node --check 界面内联脚本
-      - name: 安装依赖（pymupdf / playwright）
-        run: python -m pip install --disable-pip-version-check pymupdf playwright
+      - name: 安装依赖（pymupdf / playwright / pillow）
+        # check-figure-pick 造测试图要 PIL；check-shot-light 量亮度要 PIL。
+        run: python -m pip install --disable-pip-version-check pymupdf playwright pillow
       - name: 开钩子配置（check-rules-wired 要求 core.hooksPath=.githooks）
         run: python -X utf8 tools/setup-hooks.py
       - name: 判据全套 21 项（清单在 tools/run-ci.py）
