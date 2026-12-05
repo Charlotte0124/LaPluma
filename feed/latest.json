@@ -18,10 +18,10 @@
   "assets": {
     "app": {
       "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v1.0.0/LaPluma-1.0.0.zip",
-      "size": 20472043,
-      "sha256": "e7648b208f65dc1f11f53b13ca1810e589ffc7f4e6863937139114860440cacd",
+      "size": 20472044,
+      "sha256": "9b1f66f1e27f15ac802181dcf40bdfe6601102c92fa1cc0399532c483dc20dcc",
       "name": "LaPluma-1.0.0.zip"
     }
   },
-  "_generated": "2026-12-05 17:38:39"
+  "_generated": "2026-12-05 17:43:51"
 }
