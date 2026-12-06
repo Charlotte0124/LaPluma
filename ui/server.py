@@ -1414,6 +1414,8 @@ REMOTE_BLOCKED = frozenset({
     "/api/move-originals", "/api/library", "/api/pick-dir", "/api/reveal",
     "/api/note/export", "/api/classify",
     "/api/translate/packs/download", "/api/translate/packs/delete",
+    # 2026-12-06：提问与翻译会花 key、也会往本机写翻译历史，平板端一并只读。
+    "/api/ask", "/api/translate",
 })
 _ACCESS_LOCK = threading.Lock()   # 访问码失败计数
 _ACCESS_FAIL = {}                 # ip -> [失败时间戳]
