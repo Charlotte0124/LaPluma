@@ -72,3 +72,7 @@ courses.local.json
 
 # 2026-11-26：隐私扫描的词表本身就是真实课程名，只在本机
 tools/check/privacy-terms.local.txt
+
+# 2026-12-06：PRTS 工具链在单仓布局下的运行态（成本流水 / 版本状态），只在本机
+_cost/
+_state.json
