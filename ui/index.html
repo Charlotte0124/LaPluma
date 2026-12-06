@@ -219,6 +219,46 @@ body.read-mode footer{display:none}
 .dr-f{padding:9px 22px;border-top:1px solid var(--line);font-family:Consolas,monospace;font-size:10.5px;color:var(--faint)}
 .dr-ask{padding:13px 22px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;background:var(--card2)}
 .dr-ask .note{font-size:11px;color:var(--faint);line-height:1.5}
+/* 2026-12-06 用户：抽屉按「中文 / English / 原件」分档；一讲每种语言只留一份成品 */
+.dlt{display:flex;gap:5px;padding:10px 22px;border-bottom:1px solid var(--line2);background:var(--card)}
+.dlt button{flex:1;border:1px solid var(--line);background:var(--card2);color:var(--sub);border-radius:9px;
+  padding:7px 8px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:.16s}
+.dlt button b{font-family:Consolas,monospace;font-size:10.5px;font-weight:400;color:var(--faint)}
+.dlt button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.dlt button.on b{color:var(--bg);opacity:.72}
+.dr-note{padding:9px 22px;font-size:11.5px;color:var(--sub);background:var(--card2);border-bottom:1px solid var(--line2);line-height:1.6}
+.f .n .lb,.f .n .sub{display:inline-block}
+.f .n .sub{color:var(--faint);font-size:11px;margin-left:7px}
+.f .n .lb{margin-right:7px;padding:0 5px;border:1px solid var(--line);border-radius:4px;
+  font-family:Consolas,monospace;font-size:9.5px;color:var(--faint);vertical-align:1px}
+.f .n .lb.en{color:#8a6a2f;border-color:#e2cfae}
+/* 阅读页中英切换：一个矩阵，中间一条斜杠；选中块滑动过去 */
+.langsw{position:relative;display:flex;align-items:center;width:158px;height:30px;border:1px solid var(--line);
+  border-radius:8px;background:var(--card2);overflow:hidden;margin-right:2px;flex:0 0 auto}
+.langsw .pill{position:absolute;top:2px;left:2px;width:72px;height:calc(100% - 4px);
+  background:var(--ink);border-radius:6px;transition:transform .22s cubic-bezier(.22,.61,.36,1);z-index:0}
+.langsw[data-on="en"] .pill{transform:translateX(80px)}
+.langsw button{position:relative;z-index:1;flex:0 0 72px;border:0;background:transparent;color:var(--sub);
+  font-size:11.5px;cursor:pointer;padding:0;transition:color .18s}
+.langsw button.on{color:var(--bg)}
+.langsw button:disabled{color:var(--faint);opacity:.5;cursor:not-allowed}
+.langsw .sl{position:relative;z-index:2;width:10px;text-align:center;color:var(--faint);
+  font-size:12px;pointer-events:none;flex:0 0 10px}
+/* 详细程度：三格（标准 / 详细 / 设置）；介绍文字改成「了解更多」弹窗 */
+.detopts{grid-template-columns:1fr 1fr 1fr}
+.detopts .opt{min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.detopts .more{font-size:11px;color:var(--sub);border-bottom:1px dashed var(--line);cursor:pointer;align-self:flex-start;
+  padding-bottom:1px;transition:.16s}
+.detopts .more:hover{color:var(--ink);border-color:var(--ink)}
+.detopts .setcard{border-style:dashed}
+.detopts .setcard .knob{font-size:10.5px;color:var(--faint);display:flex;align-items:center;gap:5px}
+.detopts .setcard .knob i{width:6px;height:6px;border-radius:50%;background:var(--ann);display:none}
+.detopts .setcard.custom .knob i{display:inline-block}
+.wrow{display:grid;grid-template-columns:96px 1fr 34px;gap:10px;align-items:center;margin:9px 0}
+.wrow label{font-size:12px;color:var(--sub)}
+.wrow output{font-family:Consolas,monospace;font-size:11px;color:var(--faint);text-align:right}
+.wrow input[type=range]{width:100%;accent-color:var(--ink)}
+.wgrid{max-height:330px;overflow:auto;padding-right:4px}
 
 /* 生成页 */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
@@ -1125,9 +1165,8 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
 <div class="wrap">
   <!-- 课程 -->
   <div class="page on" id="page-courses">
-    <div class="hero">
-      <h1>把一讲的内容，出一份能核对的讲义</h1>
-      <p>数据 → 讲义源 → 打印 PDF → 三道检查门，存在红项即不产出。点击课程卡可查看成品、提问与阅读讲义。</p>
+    <!-- 2026-12-06 用户：「我一直没懂为什么要展示这句话在软件首页」——去掉营销大标题与说明，只留课程库计数。 -->
+    <div class="hero" style="padding:18px 0 8px">
       <div class="stats">
         <div><b id="sCourses">—</b><span>门课</span></div>
         <div><b id="sFiles">—</b><span>份讲义</span></div>
@@ -1174,10 +1213,13 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
           <div class="opt on" data-form="single"><b>单本</b><small>一讲一份</small></div>
           <div class="opt" data-form="book"><b>合订本</b><small>全部讲一本</small></div>
         </div>
-        <h3 style="margin-top:16px">讲义语言</h3>
-        <div class="opts" id="langOpts">
-          <div class="opt on" data-lang="zh"><b>全中</b><small>专业术语英文，如 CO2（二氧化碳）</small></div>
-          <div class="opt" data-lang="en"><b>全英</b><small>专有名称中文</small></div>
+        <h3 style="margin-top:16px">详细程度</h3>
+        <div class="opts detopts" id="detailOpts">
+          <div class="opt on" data-detail="standard"><b>标准</b><small class="more" data-more="standard">了解更多</small></div>
+          <div class="opt" data-detail="detailed"><b>详细</b><small class="more" data-more="detailed">了解更多</small></div>
+          <div class="opt setcard" id="detSet" title="调整 8 项内容权重">
+            <b>设置</b><span class="knob"><i></i><span id="detSetHint">内容权重</span></span>
+          </div>
         </div>
         <div class="tools">
           <select id="courseSel"></select>
@@ -1286,6 +1328,11 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
           <div class="p" id="rSub">从课程抽屉中选择一份讲义</div>
         </div>
         <div class="read-ctl">
+          <!-- 2026-12-06 用户：同一个矩阵 + 中间斜杠，点哪一半滑块就滑过去 -->
+          <div class="langsw" id="langSw" hidden data-on="zh">
+            <span class="pill"></span>
+            <button data-rlang="zh">中文</button><span class="sl">/</span><button data-rlang="en">English</button>
+          </div>
           <button class="tbtn" id="btnOrig" title="在右侧并排打开这一讲的原件">⇹ 对照原件</button>
           <button class="tbtn" id="btnNotes" title="显示侧栏（关掉的侧栏会接回来）">▤ <span id="notesLabel">显示侧栏</span></button>
           <button class="tbtn" id="btnTrans" title="翻译这一页（会调用模型）">译</button>
@@ -1516,6 +1563,9 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
     <p id="drDesc"></p>
   </div>
   <div class="dr-find"><input id="drFind" placeholder="搜索讲义：讲号或关键词" autocomplete="off"><span class="n" id="drCount"></span></div>
+  <!-- 2026-12-06 用户：图1 增加中文 / 英文 / 原件三档；一讲每种语言只留一份 -->
+  <div class="dlt" id="drLangs"></div>
+  <div id="drNote"></div>
   <div class="files" id="drFiles"></div>
   <div class="dr-f" id="drFoot"></div>
   <div class="dr-ask">
@@ -1612,10 +1662,16 @@ function md(text){
 }
 const plain = t => String(t||'').replace(/```[a-zA-Z0-9_+-]*\n?|```/g,'').replace(/[`*]/g,'').trim();
 
-let B = {}, MODE='local', FORM='single', LANG='zh', TAB='all', Q=[], MODEL='deepseek-flash', PAGE='courses';
+let B = {}, MODE='local', FORM='single', DETAIL='standard', WEIGHTS=null, TAB='all', Q=[], MODEL='deepseek-flash', PAGE='courses';
+const DET_PRESET = {
+  standard: {depth:55, breadth:70, examples:55, figures:50, terms:55, exercises:55, code:50, structure:55},
+  detailed: {depth:85, breadth:90, examples:80, figures:75, terms:80, exercises:80, code:70, structure:80}
+};
+const DET_LABEL = {standard:'标准', detailed:'详细', compact:'旧版精简'};
+let DR_LANG = 'zh';
 let CHAT = { code:null, title:'', lessons:[], files:[], messages:[], updated:'', lens:new Set(), sel:new Set() };
 let DRAGGED = null;
-const RD = { doc:null, rel:'', name:'', code:null, page:1, zoom:1, notes:[], busy:false };
+const RD = { doc:null, rel:'', name:'', code:null, page:1, zoom:1, notes:[], busy:false, sib:null };
 /* 2026-12-03：术语注释状态。hits 只装当前页的命中区间（按下标判点击，和「课件 p.N」同一套办法）。 */
 const ANN = { ok:false, loaded:false, items:[], pages:0, q:'', err:'', hits:[], cur:null, pinned:false,
               hoverT:0, hoverKey:'', hideT:0, suppressUntil:0, clickBlock:0 };
@@ -2111,37 +2167,59 @@ function sortFiles(files){
 function renderFiles(){
   const c = DRAGGED; if(!c) return;
   const kw = ($('#drFind').value||'').trim().toLowerCase();
+  const langOf = f => f.lang || (String(f.name).toLowerCase().endsWith('_en.pdf') ? 'en' : 'zh');
+  const isBook = f => f.kind === 'book' || String(f.name).includes('合订本');
   const all = sortFiles(c.files);
-  const list = kw ? all.filter(f=>String(f.name).toLowerCase().includes(kw)) : all;
+  const books = all.filter(isBook);
+  const zhs = all.filter(f => !isBook(f) && langOf(f) === 'zh');
+  const ens = all.filter(f => langOf(f) === 'en');
   const org = c.originals || [];
-  const origs = kw ? org.filter(f=>String(f.name).toLowerCase().includes(kw)) : org;
-  const tot = all.length + org.length;
-  $('#drCount').textContent = kw ? ((list.length+origs.length)+' / '+tot) : (tot+' 份');
-  let html = '';
-  // 2026-11-19 用户：成品与原件的位置互换——成品在上，原件在下
-  html += `<div class="dr-files-grp">成品 · ${all.length}<span>已生成的讲义</span></div>`;
-  // 2026-11-22 用户：生成完就从列表里消失，「除非在课件里面选择重新生成」——
-  //   成品名的格式是 <讲号>_<标题>_讲义.pdf，按前缀认回讲号，给这一行挂「重新生成」。
+  const tabOf = { zh: books.concat(zhs), en: ens, orig: org };
+  if(!tabOf[DR_LANG]) DR_LANG = 'zh';
+  const pool = tabOf[DR_LANG] || [];
+  const shown = kw ? pool.filter(f => String(f.name).toLowerCase().includes(kw)) : pool;
+  const tot = pool.length;
+  $('#drLangs').innerHTML = [
+    ['zh','中文',books.length + zhs.length],
+    ['en','English',ens.length],
+    ['orig','原件',org.length]
+  ].map(([k,label,n]) => '<button data-dlang="'+k+'" class="'+(DR_LANG===k?'on':'')+'">'+label+' <b>'+n+'</b></button>').join('');
+  $('#drCount').textContent = kw ? (shown.length + ' / ' + tot) : (tot + ' 份');
+  $('#drNote').innerHTML = (DR_LANG === 'en' && books.length)
+    ? '<div class="dr-note">合订本只出中文：要英文请用「单本」逐讲生成，再在阅读页切换。</div>' : '';
   const lsns = c.lessons || [];
   const lsnOf = nm => lsns.find(no => String(nm).startsWith(no + '_')) || '';
-  html += list.length ? list.map(f=>{
-    const no = lsnOf(f.name);
-    return `
-    <div class="f" data-pdf="${esc(f.rel)}" data-name="${esc(f.name)}" title="${esc(f.rel)}">
-      <div class="n">${esc(f.name)}</div>
-      <div class="pg">${f.pages} p</div><div class="op">在软件里读 →</div>
-      <div class="fops">${no?'<button class="fregen" data-fregen="'+esc(no)+'" title="把这一讲放回生成列表，重做会覆盖同名成品">重新生成</button>':''}<button class="fdel" data-fdel="${esc(f.rel)}" data-fname="${esc(f.name)}" title="删除这份成品">删除</button></div>
-    </div>`;
-  }).join('') : '<div class="empty">'+(kw?'无匹配成品':'本课程暂无成品。')+'</div>';
-  html += `<div class="dr-files-grp">原件 · ${org.length}<span>导入的源课件</span></div>`;
-  html += origs.length ? origs.map(f=>`
-    <div class="f" data-pdf="${esc(f.rel)}" data-name="${esc(f.name)}" title="${esc(f.rel)}">
-      <div class="n">${esc(f.name)}</div>
-      <div class="pg">${f.size_kb} KB</div><div class="op">在软件里读 →</div>
-      <div class="fops"><button class="fmove" data-fmove="${esc(f.name)}" title="把这门课的原件（连同占位讲次）移到别的课程">移动</button><button class="fdel" data-fdel="${esc(f.rel)}" data-fname="${esc(f.name)}" title="删除这份原件">删除</button></div>
-    </div>`).join('')
-    : '<div class="empty">'+(kw?'无匹配原件':'暂无原件。可在「生成」页点「＋ 导入课件」，或将 PDF 拖入窗口。')+'</div>';
+  let html = '';
+  if(DR_LANG === 'orig'){
+    html += '<div class="dr-files-grp">原件 · ' + org.length + '<span>导入的源课件</span></div>';
+    html += shown.length ? shown.map(f=>`
+      <div class="f" data-pdf="${esc(f.rel)}" data-name="${esc(f.name)}" title="${esc(f.rel)}">
+        <div class="n">${esc(f.name)}</div>
+        <div class="pg">${f.size_kb} KB</div><div class="op">在软件里读 →</div>
+        <div class="fops"><button class="fmove" data-fmove="${esc(f.name)}" title="把这门课的原件（连同占位讲次）移到别的课程">移动</button><button class="fdel" data-fdel="${esc(f.rel)}" data-fname="${esc(f.name)}" title="删除这份原件">删除</button></div>
+      </div>`).join('')
+      : '<div class="empty">'+(kw?'无匹配原件':'暂无原件。可在「生成」页点「＋ 导入课件」，或将 PDF 拖入窗口。')+'</div>';
+  }else{
+    const label = DR_LANG === 'en' ? 'English' : '中文';
+    html += '<div class="dr-files-grp">成品 · ' + label + ' ' + pool.length + '<span>每讲每种语言只留一份</span></div>';
+    html += shown.length ? shown.map(f=>{
+      const no = lsnOf(f.name);
+      const book = isBook(f);
+      const lb = book ? '簿' : (langOf(f)==='en' ? 'EN' : '中');
+      const sub = book ? '<span class="sub">合订本 · 仅中文</span>'
+                       : '<span class="sub">'+(langOf(f)==='en'?'English':'中文')+'</span>';
+      const regen = (!book && no)
+        ? '<button class="fregen" data-fregen="'+esc(no)+'" title="先选档位，再放回生成列表；重做会覆盖同语言旧成品">重新生成</button>' : '';
+      return `
+      <div class="f" data-pdf="${esc(f.rel)}" data-name="${esc(f.name)}" data-lang="${langOf(f)}" title="${esc(f.rel)}">
+        <div class="n"><span class="lb ${langOf(f)==='en'?'en':''}">${lb}</span>${esc(f.name)}${sub}</div>
+        <div class="pg">${f.pages} p</div><div class="op">在软件里读 →</div>
+        <div class="fops">${regen}<button class="fdel" data-fdel="${esc(f.rel)}" data-fname="${esc(f.name)}" title="删除这份成品">删除</button></div>
+      </div>`;
+    }).join('') : '<div class="empty">'+(kw?'无匹配成品':('本课程暂无'+label+'成品。'))+'</div>';
+  }
   $('#drFiles').innerHTML = html;
+  $('#drLangs').querySelectorAll('[data-dlang]').forEach(b=>b.onclick=()=>{ DR_LANG = b.dataset.dlang; renderFiles(); });
   $('#drFiles').querySelectorAll('[data-pdf]').forEach(el=>el.onclick = e => {
     if(e.target.classList.contains('fdel') || e.target.classList.contains('fmove')
        || e.target.classList.contains('fregen')) return;
@@ -2149,32 +2227,47 @@ function renderFiles(){
     openReader(el.dataset.pdf, el.dataset.name, c.code);
   });
   $('#drFiles').querySelectorAll('[data-fdel]').forEach(b=>b.onclick = e => {
-    e.stopPropagation();
-    askDeleteFile(b.dataset.fdel, b.dataset.fname, c.code);
+    e.stopPropagation(); askDeleteFile(b.dataset.fdel, b.dataset.fname, c.code);
   });
   $('#drFiles').querySelectorAll('[data-fmove]').forEach(b=>b.onclick = e => {
-    e.stopPropagation();
-    askMoveOriginal(b.dataset.fmove, c.code);
+    e.stopPropagation(); askMoveOriginal(b.dataset.fmove, c.code);
   });
   $('#drFiles').querySelectorAll('[data-fregen]').forEach(b=>b.onclick = e => {
-    e.stopPropagation();
-    regenLesson(b.dataset.fregen, c.code);
+    e.stopPropagation(); regenLesson(b.dataset.fregen, c.code);
   });
 }
-/* 2026-11-22 用户：「除非在课件里面选择重新生成」——从成品行把这一讲放回生成列表并勾上，
-   用户自己点「开始生成」（不自动花钱）。生成成功后 REGEN 里移除，它又回到隐藏状态。 */
+/* 2026-12-06 用户：重新生成（抽屉成品行）先选档位，再放回生成列表；不自动花钱。 */
 function regenLesson(no, code){
   if(!no) return;
-  REGEN.add(no);
-  showPage('make');
-  const cs = $('#courseSel');
-  if(cs && code && [...cs.options].some(o => o.value === code)) cs.value = code;
-  syncLessons();
-  LESSON_SEL.add(no);
-  const chip = document.querySelector('#lessonPick [data-lsn="' + CSS.escape(no) + '"]');
-  if(chip){ chip.classList.add('on'); chip.scrollIntoView({block:'nearest'}); }
-  syncLsnCnt();
-  toast('已放回生成列表：' + no + '（勾好后点「开始生成」；重做会覆盖同名成品）');
+  let picked = DETAIL;
+  $('#dlg').innerHTML = `
+    <div class="eb">Regenerate</div><h4>重新生成 ${esc(no)}</h4>
+    <p class="desc">先选档位。单本会同时刷新中文 + 英文；已有旧稿会在这份稿上扩写，不重读原件。</p>
+    <div class="opts detopts" id="regenPick">
+      <div class="opt ${picked==='standard'?'on':''}" data-rdetail="standard"><b>标准</b></div>
+      <div class="opt ${picked==='detailed'?'on':''}" data-rdetail="detailed"><b>详细</b></div>
+    </div>
+    <div class="acts"><button class="btn ghost" id="rCancel">取消</button><button class="btn" id="rGo">放回生成列表</button></div>`;
+  openVeil();
+  $('#regenPick').querySelectorAll('[data-rdetail]').forEach(o=>o.onclick=()=>{
+    picked = o.dataset.rdetail;
+    $('#regenPick').querySelectorAll('[data-rdetail]').forEach(x=>x.classList.toggle('on', x===o));
+  });
+  $('#rCancel').onclick = closeVeil;
+  $('#rGo').onclick = () => {
+    closeVeil();
+    selectDetail(picked);
+    REGEN.add(no);
+    showPage('generate');
+    const cs = $('#courseSel');
+    if(cs && code && [...cs.options].some(o => o.value === code)) cs.value = code;
+    syncLessons();
+    LESSON_SEL.add(no);
+    const chip = document.querySelector('#lessonPick [data-lsn="' + CSS.escape(no) + '"]');
+    if(chip){ chip.classList.add('on'); chip.scrollIntoView({block:'nearest'}); }
+    syncLsnCnt();
+    toast('已放回生成列表：' + no + ' · 档位：' + DET_LABEL[DETAIL]);
+  };
 }
 /* 2026-11-22 用户：「图1 的放错文件夹」——在文件列表每行给「移动」，目标课程自己选；
    后端 /api/move-originals 会把原件与对应占位讲次一起搬（不改内容、不删原件）。 */
@@ -2213,12 +2306,13 @@ function askMoveOriginal(name, from){
 }
 function openDrawer(c){
   DRAGGED = c;
+  DR_LANG = 'zh';
   recentRdCourse(c.code);
   $('#drCode').textContent = c.code + (c.en?' · '+c.en:'');
   $('#drTitle').textContent = c.title; $('#drDesc').textContent = c.desc;
   $('#drFind').value = '';
   renderFiles();
-  $('#drFoot').textContent = ((c.files||[]).length + (c.originals||[]).length) + ' FILES · 点击在软件里打开（可写笔记）';
+  $('#drFoot').textContent = ((c.files||[]).length + (c.originals||[]).length) + ' FILES · 中文 / English / 原件 · 每讲每种语言最多一份';
   $('#drawer').classList.add('on');
   $('#dveil').classList.add('on');
 }
@@ -2519,16 +2613,18 @@ function syncLsnCnt(){
   $('#lsnAll').textContent = (all && n === all) ? '全不选' : '全选';
   $('#lessonPick').classList.toggle('dim', FORM==='book');
   const go = $('#btnGen');
-  const langTag = LANG==='en' ? ' · 全英' : '';
-  go.textContent = FORM==='book' ? '生成合订本' : (n ? ('开始生成（'+n+' 讲'+langTag+'）') : '开始生成');
+  const detTag = FORM==='book' ? '' : (' · '+(DET_LABEL[DETAIL]||DETAIL));
+  go.textContent = FORM==='book' ? '生成合订本' : (n ? ('开始生成（'+n+' 讲'+detTag+'）') : '开始生成');
   go.disabled = FORM==='book' ? false : (n === 0);
   // 选中占位讲次时把「会花钱、要等」写在按钮旁，不再让用户以为只是排版
   const meta = ((B.courses||[]).find(x=>x.code===$('#courseSel').value)||{}).lesson_meta || {};
   const stubs = [...LESSON_SEL].filter(k => (meta[k]||{}).stub).length;
   const gh = $('#genHint');
-  if(gh) gh.textContent = stubs
-    ? ('所选有 '+stubs+' 讲是导入占位：先用 DeepSeek 补正文（约 1 分钟/讲、约 ¥0.03/讲），补完再出 PDF。')
-    : '单本模式需勾选至少一讲；合订本模式包含全部讲次。';
+  if(gh) gh.textContent = FORM==='book'
+    ? '合订本 = 全部讲，只出中文；用各讲已生成的稿。要换档位，先在抽屉里「重新生成」该讲。'
+    : (stubs
+      ? ('所选有 '+stubs+' 讲是导入占位：先用 DeepSeek 补正文（约 1 分钟/讲、约 ¥0.03/讲），补完再出 PDF。')
+      : '单本会同时刷新中文 + 英文各一份；合订本只出中文。');
 }
 $('#lsnAll').onclick = () => {
   const btns = $('#lessonPick').querySelectorAll('[data-lsn]');
@@ -2654,14 +2750,80 @@ document.querySelectorAll('.opt[data-form]').forEach(o=>o.onclick=()=>{
   o.classList.add('on'); FORM=o.dataset.form;
   saveUI({form: FORM});
   syncLsnCnt();
-  if(FORM==='book' && LANG==='en') toast('合订本暂只出全中；要英文版请选「单本」');
 });
-document.querySelectorAll('.opt[data-lang]').forEach(o=>o.onclick=()=>{
-  document.querySelectorAll('.opt[data-lang]').forEach(x=>x.classList.remove('on'));
-  o.classList.add('on'); LANG=o.dataset.lang;
-  saveUI({lang: LANG});
+/* ---------- 详细程度：标准 / 详细 / 设置（2026-12-06 用户定） ---------- */
+const WDEFS = [
+  ['depth','讲解深度'], ['breadth','覆盖广度'], ['examples','例题密度'], ['figures','原件图密度'],
+  ['terms','术语密度'], ['exercises','自测密度'], ['code','代码与公式'], ['structure','层次结构']
+];
+function selectDetail(level, save){
+  DETAIL = (level === 'detailed') ? 'detailed' : 'standard';
+  document.querySelectorAll('#detailOpts [data-detail]').forEach(x=>x.classList.toggle('on', x.dataset.detail===DETAIL));
+  if(save !== false) saveUI({detail: DETAIL});
   syncLsnCnt();
+}
+document.querySelectorAll('#detailOpts [data-detail]').forEach(o=>o.onclick=()=>selectDetail(o.dataset.detail));
+document.querySelectorAll('[data-more]').forEach(el=>el.onclick=e=>{
+  e.stopPropagation(); showDetailMore(el.dataset.more);
 });
+function showDetailMore(level){
+  const det = level === 'detailed';
+  $('#dlg').innerHTML = `
+    <div class="eb">Detail level</div><h4>${det ? '详细' : '标准'}档</h4>
+    <div class="prev" style="max-height:none">
+      <div class="row"><span>01</span><div><b>篇幅</b>：${det ? '每节 4–7 段' : '每节 3–5 段'}；单段仍 ≤120 字，方便排版拆段。</div></div>
+      <div class="row"><span>02</span><div><b>例题</b>：${det ? '每个内容节 2 道，步骤 3–5 步' : '每个内容节 1 道，步骤 2–3 步'}。</div></div>
+      <div class="row"><span>03</span><div><b>原件图</b>：${det ? '每节最多 2 张' : '每节 1 张'}；图注仍带「课件 p.N」。</div></div>
+      <div class="row"><span>04</span><div><b>术语与自测</b>：${det ? '术语 32 条、自测 6–8 题（含 1 道综合）' : '术语 24 条、自测 4–6 题'}。</div></div>
+      <div class="row"><span>05</span><div><b>出处</b>：每节至少 2 处「课件 p.N」；${det ? '每节按「是什么 → 为什么 → 怎么用 → 易错」四层展开' : '重点更展开，但不改硬规则'}。</div></div>
+    </div>
+    <p class="desc">单本会同时出中文 + 英文各一份（阅读页可切换）；合订本只用各讲已生成的稿，只出中文。</p>
+    <div class="acts"><button class="btn" id="dmOk">知道了</button></div>`;
+  openVeil(); $('#dmOk').onclick = closeVeil;
+}
+function openWeights(){
+  const cur = WEIGHTS || DET_PRESET[DETAIL];
+  const rows = WDEFS.map(([k,label]) => `
+    <div class="wrow"><label>${label}</label>
+      <input type="range" min="0" max="100" step="5" value="${cur[k] ?? 50}" data-w="${k}">
+      <output data-wo="${k}">${cur[k] ?? 50}</output></div>`).join('');
+  $('#dlg').innerHTML = `
+    <div class="eb">Weights</div><h4>内容权重</h4>
+    <p class="desc">数字越高，这一项写得越多；单段字数与三道门不放宽。当前档位：<b>${DET_LABEL[DETAIL]}</b>。</p>
+    <div style="display:flex;gap:8px;margin:0 0 8px">
+      <button class="btn ghost" id="wStd" style="padding:4px 10px;font-size:11.5px">用标准值</button>
+      <button class="btn ghost" id="wDet" style="padding:4px 10px;font-size:11.5px">用详细值</button>
+    </div>
+    <div class="wgrid">${rows}</div>
+    <div class="acts"><button class="btn ghost" id="wReset">恢复此档默认</button>
+      <button class="btn ghost" id="wCancel">取消</button><button class="btn" id="wSave">保存</button></div>`;
+  openVeil();
+  const setVals = (vals) => {
+    document.querySelectorAll('#dlg [data-w]').forEach(inp=>{
+      inp.value = vals[inp.dataset.w] ?? 50;
+      const o = document.querySelector('#dlg [data-wo="'+inp.dataset.w+'"]'); if(o) o.textContent = inp.value;
+    });
+  };
+  document.querySelectorAll('#dlg [data-w]').forEach(inp=>{
+    inp.oninput = () => { const o = document.querySelector('#dlg [data-wo="'+inp.dataset.w+'"]'); if(o) o.textContent = inp.value; };
+  });
+  $('#wStd').onclick = () => setVals(DET_PRESET.standard);
+  $('#wDet').onclick = () => setVals(DET_PRESET.detailed);
+  $('#wCancel').onclick = closeVeil;
+  $('#wReset').onclick = () => {
+    WEIGHTS = null; saveUI({weights_json: ''}); closeVeil();
+    $('#detSet').classList.remove('custom'); $('#detSetHint').textContent = '内容权重';
+    toast('已恢复' + DET_LABEL[DETAIL] + '档默认权重');
+  };
+  $('#wSave').onclick = () => {
+    const w = {};
+    document.querySelectorAll('#dlg [data-w]').forEach(inp=>w[inp.dataset.w] = +inp.value);
+    WEIGHTS = w; saveUI({weights_json: JSON.stringify(w)}); closeVeil();
+    $('#detSet').classList.add('custom'); $('#detSetHint').textContent = '已自定义';
+    toast('内容权重已保存（生成时按这个比例写）');
+  };
+}
+$('#detSet').onclick = openWeights;
 /* 队列：每一项均可取消（2026-11-17 用户要求「队列要有取消按钮」）。
    排队中的取消＝不再发送；正在执行的那一讲请求已发出，无法中途终止渲染，
    因此取消后是「跑完丢弃结果」——界面必须这样写，不能假装已立即停止。 */
@@ -2704,7 +2866,6 @@ $('#btnGen').onclick = () => {
   if(GEN_BUSY) return;
   const course = $('#courseSel').value;
   if(!course) return;
-  if(FORM==='book' && LANG==='en'){ toast('合订本暂只出全中；要英文版请选「单本」'); return; }
   if(FORM==='book') return runBatch(course, [''], 'book');
   const list = [...LESSON_SEL];
   if(!list.length){ toast('先勾要生成的讲次（可多选）'); return; }
@@ -2749,7 +2910,10 @@ async function runGenerate(course, no, form, preset){
   $('#btnGen').disabled = true;
   try{
     const j = await (await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({course, lesson:no, form, lang:LANG, mode:MODE, save_dir:B.save_dir})})).json();
+      body:JSON.stringify({course, lesson:no, form,
+        langs: form==='book' ? ['zh'] : ['zh','en'],
+        detail: DETAIL, weights: WEIGHTS || undefined,
+        mode:MODE, save_dir:B.save_dir})})).json();
     if(CANCEL.has(item)){
       // 用户在执行中取消了：请求已跑完，结果不落队列、不刷界面
       CANCEL.delete(item); Q = Q.filter(q => q !== item); renderQueue();
@@ -3034,11 +3198,44 @@ async function loadPdfjs(){
   }
   return pdfjs;
 }
+function paintLangSw(){
+  const box = $('#langSw'); if(!box) return;
+  const s = RD.sib;
+  const isOrig = String(RD.rel||'').startsWith(String(RD.code||'')+'/00_原件/');
+  if(!s || !s.ok || s.book || isOrig){ box.hidden = true; return; }
+  box.hidden = false;
+  const on = (s.en && s.en.name === RD.name) ? 'en' : 'zh';
+  box.dataset.on = on;
+  box.querySelectorAll('[data-rlang]').forEach(b=>{
+    const l = b.dataset.rlang;
+    b.classList.toggle('on', l === on);
+    b.disabled = !s[l];
+    b.title = s[l] ? ('切到' + (l==='en'?'英文':'中文') + '版')
+                   : (l==='en' ? '这一讲还没有英文版' : '没有中文版');
+  });
+}
+async function loadReadSiblings(rel, code){
+  const want = rel;
+  try{
+    const j = await (await fetch('/api/siblings?code='+encodeURIComponent(code)+'&p='+encodeURIComponent(rel))).json();
+    if(RD.rel !== want) return;
+    RD.sib = j && j.ok ? j : null;
+  }catch(_){ RD.sib = null; }
+  paintLangSw();
+}
+function switchReadLang(lang){
+  const s = RD.sib;
+  if(!s || !s[lang] || s[lang].name === RD.name) return;
+  openReader(s[lang].rel, s[lang].name, RD.code, RD.page);
+}
+$('#langSw').querySelectorAll('[data-rlang]').forEach(b=>b.onclick = () => switchReadLang(b.dataset.rlang));
 async function openReader(rel, name, code, goPage){
   RD.rel = rel; RD.name = name || rel.split('/').pop(); RD.code = code || RD.code || B.default || 'DEMO';
   RD.page = goPage || 1; RD.zoom = 1;
+  RD.sib = null; paintLangSw();
   $('#rTitle').textContent = RD.name;
   $('#rSub').textContent = rel;
+  loadReadSiblings(rel, RD.code);
   // L44：右栏跟着换讲次。当前这份本身就是原件时，不允许「和自己对照」。
   const cc0 = courseOfCode(RD.code);
   OD.same = !!(cc0 && (cc0.originals || []).some(x => x.rel === RD.rel || x.name === RD.name));
@@ -6173,7 +6370,12 @@ document.addEventListener('keydown', e => {
   const UI = (B && B.ui) || {};
   if(UI.theme) applyTheme(UI.theme);
   if(UI.form){ const o = document.querySelector('.opt[data-form="' + UI.form + '"]'); if(o) o.click(); }
-  if(UI.lang && UI.lang !== LANG){ const o = document.querySelector('.opt[data-lang="' + UI.lang + '"]'); if(o) o.click(); }
+  if(UI.detail && UI.detail !== DETAIL) selectDetail(UI.detail, false);
+  if(UI.weights_json){
+    try{ const w = JSON.parse(UI.weights_json); if(w && typeof w === 'object'){
+      WEIGHTS = w; $('#detSet').classList.add('custom'); $('#detSetHint').textContent = '已自定义';
+    } }catch(_){ }
+  }
   if(UI.course){
     const cs = $('#courseSel');
     if(cs && [...cs.options].some(x => x.value === UI.course)){ cs.value = UI.course; syncLessons(); updateImpHint(); }
@@ -6181,8 +6383,8 @@ document.addEventListener('keydown', e => {
   const sp = new URLSearchParams(location.search);
   if(sp.get('theme')) applyTheme(sp.get('theme'));
   if(sp.get('page')==='generate') showPage('generate');
-  // 截图 / 回归用：?lsn=T02 预选一讲；?lang=en 预选全英
-  if(sp.get('lang')==='en'){ const o=document.querySelector('.opt[data-lang="en"]'); if(o) o.click(); }
+  // 截图 / 回归用：?lsn=T02 预选一讲；?detail=detailed 预选详细档
+  if(sp.get('detail')==='detailed' || sp.get('detail')==='standard') selectDetail(sp.get('detail'), false);
   // 截图 / 回归用：?savedir=out 只改显示，不动本机配置（公开截图不能出现真实用户路径）
   if(sp.get('savedir')){
     B.save_dir = sp.get('savedir');
