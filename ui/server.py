@@ -883,6 +883,8 @@ def discover_courses():
                 files.append({"name": fn, "rel": "%s/01_讲义/%s" % (name, fn),
                               "size_kb": round(os.path.getsize(full) / 1024),
                               "pages": _pages(full),
+                              # 2026-12-07：首页「最近成品」按它排；不算进 API 的公开契约，只给界面用
+                              "mtime": os.path.getmtime(full),
                               # 2026-12-06：列表按「中文 / 英文 / 原件」分组用；合订本单独标出来
                               "lang": ("zh" if "合订本" in fn else product_lang(fn)),
                               "no": ("" if "合订本" in fn else product_no(fn)),

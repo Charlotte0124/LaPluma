@@ -148,14 +148,14 @@ def check(root, ldir=None):
     sync = block(idx, "function syncLessons()", "function syncLsnCnt()")
     # 成品行里的「重新生成」：直接看整份页面，免得被模板字符串里的反引号绊住
     files_ok = ('data-fregen="' in idx and "const lsnOf = nm =>" in idx
-                and "function regenLesson(no, code)" in idx)
+                and "function regenLesson(no, code" in idx)
     ok_done, detail = behavior_done(root)
     add(2, "已成稿讲次隐藏", (
         '"done": bool(_stem' in lm and "orig_stems" in lm and "pdf_names" in lm
         and "const isDone = n =>" in sync and "REGEN.has(n)" in sync
         and "const shown = les.filter" in sync
         and files_ok
-        and "REGEN.add(no)" in block(idx, "function regenLesson(no, code)", "function openDrawer")
+        and "REGEN.add(no)" in block(idx, "function regenLesson(no, code", "function openDrawer")
         and "REGEN.delete(no)" in idx
         and ok_done is True
     ), detail or "lesson_meta 没跑通")
@@ -224,7 +224,7 @@ def selftest():
             ("去掉 --scale-factor", 1, IDX, "box.style.setProperty('--scale-factor'", "box.style.setProperty('--x'"),
             ("done 固定为假", 2, SRV, '"done": bool(_stem', '"done": False and bool(_stem'),
             ("生成列表不过滤", 2, IDX, "const isDone = n =>", "const isDone = n => false &&"),
-            ("重新生成入口拿掉", 2, IDX, "function regenLesson(no, code){", "function regenLessonX(no, code){"),
+            ("重新生成入口拿掉", 2, IDX, "function regenLesson(no, code", "function regenLessonX(no, code"),
             ("滚动条槽去掉", 4, IDX, "scrollbar-gutter:stable", "scrollbar-gutter:auto"),
             ("启动器目录混进别的文件", 3, None, None, bad_dir),
         ]

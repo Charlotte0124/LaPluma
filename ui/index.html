@@ -95,6 +95,11 @@ body.read-mode footer{display:none}
 .hero p{margin:8px 0 0;color:var(--sub);font-size:13px}
 .stats{display:flex;gap:34px;margin-top:18px}
 .stats b{display:block;font-size:21px;font-weight:600}
+/* 2026-12-07 用户：首页大标题删掉后这块太空，补一条工作台概览（不是营销文案） */
+.dash{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:14px;margin-top:16px;border-top:1px solid var(--line2);padding-top:14px}
+.dash span{display:block;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin-bottom:4px}
+.dash b{display:block;font-size:13px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash b small{font-size:11px;color:var(--faint);font-weight:400}
 .stats span{font-size:11.5px;color:var(--faint);letter-spacing:.06em}
 .sec-h{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:9px;margin:10px 0 14px}
 .sec-h h2{font-size:15px;margin:0;font-weight:600}
@@ -254,9 +259,11 @@ body.read-mode footer{display:none}
 .detopts .setcard .knob{font-size:10.5px;color:var(--faint);display:flex;align-items:center;gap:5px}
 .detopts .setcard .knob i{width:6px;height:6px;border-radius:50%;background:var(--ann);display:none}
 .detopts .setcard.custom .knob i{display:inline-block}
-.wrow{display:grid;grid-template-columns:96px 1fr 34px;gap:10px;align-items:center;margin:9px 0}
+.wrow{display:grid;grid-template-columns:96px 1fr 52px;gap:10px;align-items:center;margin:9px 0}
 .wrow label{font-size:12px;color:var(--sub)}
-.wrow output{font-family:Consolas,monospace;font-size:11px;color:var(--faint);text-align:right}
+.wrow .wnum{width:52px;padding:3px 5px;border:1px solid var(--line);border-radius:6px;background:var(--card);
+  color:var(--ink);font-family:Consolas,monospace;font-size:11.5px;text-align:right;outline:none}
+.wrow .wnum:focus{border-color:var(--ink)}
 .wrow input[type=range]{width:100%;accent-color:var(--ink)}
 .wgrid{max-height:330px;overflow:auto;padding-right:4px}
 
@@ -1173,6 +1180,11 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
         <div><b id="sPages">—</b><span>页成品</span></div>
         <div><b id="sLessons">—</b><span>讲可生成</span></div>
       </div>
+      <div class="dash">
+        <div><span>最近成品</span><b id="dLatest">—</b></div>
+        <div><span>待补正文</span><b id="dStubs">—</b></div>
+        <div><span>当前模型</span><b id="dModel">—</b></div>
+      </div>
     </div>
     <div class="sec-h">
       <h2>课程</h2>
@@ -1218,7 +1230,7 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
           <div class="opt on" data-detail="standard"><b>标准</b><small class="more" data-more="standard">了解更多</small></div>
           <div class="opt" data-detail="detailed"><b>详细</b><small class="more" data-more="detailed">了解更多</small></div>
           <div class="opt setcard" id="detSet" title="调整 8 项内容权重">
-            <b>设置</b><span class="knob"><i></i><span id="detSetHint">内容权重</span></span>
+            <b>自定义</b><span class="knob"><i></i><span id="detSetHint">设置</span></span>
           </div>
         </div>
         <div class="tools">
@@ -1826,6 +1838,17 @@ function render(){
   $('#sFiles').textContent = all.reduce((a,c)=>a+c.files.length,0);
   $('#sPages').textContent = all.reduce((a,c)=>a+c.files.reduce((x,f)=>x+f.pages,0),0);
   $('#sLessons').textContent = all.reduce((a,c)=>a+c.lessons.length,0);
+  // 2026-12-07：首页概览——最近一份成品 / 占位讲次数 / 当前模型；不引入新的营销句。
+  const fps = all.flatMap(c => (c.files||[]).map(f => Object.assign({code:c.code}, f)));
+  fps.sort((a,b)=>(b.mtime||0)-(a.mtime||0));
+  const latest = fps[0];
+  const dL = $('#dLatest');
+  if(dL){ dL.textContent = latest ? (latest.no ? latest.no + ' · ' : '') + latest.name : '还没有成品'; dL.title = latest ? latest.name : ''; }
+  const stubs = all.reduce((n,c)=>n+(c.lessons||[]).filter(no => ((c.lesson_meta||{})[no]||{}).stub).length, 0);
+  const dS = $('#dStubs');
+  if(dS) dS.textContent = stubs ? (stubs + ' 讲待补正文') : '没有占位讲次';
+  const dM = $('#dModel');
+  if(dM) dM.innerHTML = esc(mname(B.model)) + (B.configured ? '' : ' <small>未配置</small>');
 }
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
@@ -2237,21 +2260,25 @@ function renderFiles(){
   });
 }
 /* 2026-12-06 用户：重新生成（抽屉成品行）先选档位，再放回生成列表；不自动花钱。 */
-function regenLesson(no, code){
+function regenLesson(no, code, initial){
   if(!no) return;
-  let picked = DETAIL;
+  let picked = (initial === 'detailed' || initial === 'standard') ? initial : DETAIL;
   $('#dlg').innerHTML = `
     <div class="eb">Regenerate</div><h4>重新生成 ${esc(no)}</h4>
     <p class="desc">先选档位。单本会同时刷新中文 + 英文；已有旧稿会在这份稿上扩写，不重读原件。</p>
     <div class="opts detopts" id="regenPick">
-      <div class="opt ${picked==='standard'?'on':''}" data-rdetail="standard"><b>标准</b></div>
-      <div class="opt ${picked==='detailed'?'on':''}" data-rdetail="detailed"><b>详细</b></div>
+      <div class="opt ${picked==='standard'?'on':''}" data-rdetail="standard"><b>标准</b><small class="more" data-rmore="standard">了解更多</small></div>
+      <div class="opt ${picked==='detailed'?'on':''}" data-rdetail="detailed"><b>详细</b><small class="more" data-rmore="detailed">了解更多</small></div>
     </div>
     <div class="acts"><button class="btn ghost" id="rCancel">取消</button><button class="btn" id="rGo">放回生成列表</button></div>`;
   openVeil();
   $('#regenPick').querySelectorAll('[data-rdetail]').forEach(o=>o.onclick=()=>{
     picked = o.dataset.rdetail;
     $('#regenPick').querySelectorAll('[data-rdetail]').forEach(x=>x.classList.toggle('on', x===o));
+  });
+  $('#regenPick').querySelectorAll('[data-rmore]').forEach(el=>el.onclick=e=>{
+    e.stopPropagation();
+    showDetailMore(el.dataset.rmore, () => regenLesson(no, code, picked));
   });
   $('#rCancel').onclick = closeVeil;
   $('#rGo').onclick = () => {
@@ -2766,7 +2793,7 @@ document.querySelectorAll('#detailOpts [data-detail]').forEach(o=>o.onclick=()=>
 document.querySelectorAll('[data-more]').forEach(el=>el.onclick=e=>{
   e.stopPropagation(); showDetailMore(el.dataset.more);
 });
-function showDetailMore(level){
+function showDetailMore(level, back){
   const det = level === 'detailed';
   $('#dlg').innerHTML = `
     <div class="eb">Detail level</div><h4>${det ? '详细' : '标准'}档</h4>
@@ -2779,14 +2806,14 @@ function showDetailMore(level){
     </div>
     <p class="desc">单本会同时出中文 + 英文各一份（阅读页可切换）；合订本只用各讲已生成的稿，只出中文。</p>
     <div class="acts"><button class="btn" id="dmOk">知道了</button></div>`;
-  openVeil(); $('#dmOk').onclick = closeVeil;
+  openVeil(); $('#dmOk').onclick = () => { closeVeil(); if(back) back(); };
 }
 function openWeights(){
   const cur = WEIGHTS || DET_PRESET[DETAIL];
   const rows = WDEFS.map(([k,label]) => `
     <div class="wrow"><label>${label}</label>
-      <input type="range" min="0" max="100" step="5" value="${cur[k] ?? 50}" data-w="${k}">
-      <output data-wo="${k}">${cur[k] ?? 50}</output></div>`).join('');
+      <input type="range" min="0" max="100" step="1" value="${cur[k] ?? 50}" data-w="${k}">
+      <input type="number" class="wnum" min="0" max="100" step="1" value="${cur[k] ?? 50}" data-wn="${k}"></div>`).join('');
   $('#dlg').innerHTML = `
     <div class="eb">Weights</div><h4>内容权重</h4>
     <p class="desc">数字越高，这一项写得越多；单段字数与三道门不放宽。当前档位：<b>${DET_LABEL[DETAIL]}</b>。</p>
@@ -2800,19 +2827,26 @@ function openWeights(){
   openVeil();
   const setVals = (vals) => {
     document.querySelectorAll('#dlg [data-w]').forEach(inp=>{
-      inp.value = vals[inp.dataset.w] ?? 50;
-      const o = document.querySelector('#dlg [data-wo="'+inp.dataset.w+'"]'); if(o) o.textContent = inp.value;
+      const v = vals[inp.dataset.w] ?? 50;
+      inp.value = v;
+      const n = document.querySelector('#dlg [data-wn="'+inp.dataset.w+'"]'); if(n) n.value = v;
     });
   };
   document.querySelectorAll('#dlg [data-w]').forEach(inp=>{
-    inp.oninput = () => { const o = document.querySelector('#dlg [data-wo="'+inp.dataset.w+'"]'); if(o) o.textContent = inp.value; };
+    const n = document.querySelector('#dlg [data-wn="'+inp.dataset.w+'"]');
+    inp.oninput = () => { if(n) n.value = inp.value; };
+    if(n) n.oninput = () => {
+      const v = Math.max(0, Math.min(100, Math.round(+n.value || 0)));
+      inp.value = v;
+    };
+    if(n) n.onblur = () => { n.value = inp.value; };
   });
   $('#wStd').onclick = () => setVals(DET_PRESET.standard);
   $('#wDet').onclick = () => setVals(DET_PRESET.detailed);
   $('#wCancel').onclick = closeVeil;
   $('#wReset').onclick = () => {
     WEIGHTS = null; saveUI({weights_json: ''}); closeVeil();
-    $('#detSet').classList.remove('custom'); $('#detSetHint').textContent = '内容权重';
+    $('#detSet').classList.remove('custom'); $('#detSetHint').textContent = '设置';
     toast('已恢复' + DET_LABEL[DETAIL] + '档默认权重');
   };
   $('#wSave').onclick = () => {
