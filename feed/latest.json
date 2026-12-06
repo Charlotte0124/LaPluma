@@ -2,9 +2,9 @@
   "schema": "lapluma-feed-v1",
   "product": "LaPluma",
   "latest": "2.0.1",
-  "title": "v2.0.1 · 更新失败修复：清单与安装包对不上时不再把用户卡在「大小不",
+  "title": "v2.0.1 · 更新失败修复：清单与包对不上时不再卡住",
   "released": "2026-12-06",
-  "summary": "更新失败修复：清单与安装包对不上时不再把用户卡在「大小不对」",
+  "summary": "更新失败修复：清单与包对不上时不再卡住",
   "notes": [
     "更新失败修复：另一台 1.9.25 点「立即更新」报「大小不对：收到 20482143，清单写 20473529」",
     "取源规则：同版本按清单 _generated 取新的，再优先带 sha256 的",
@@ -17,10 +17,10 @@
   "assets": {
     "app": {
       "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.1/LaPluma-2.0.1.zip",
-      "size": 20824848,
-      "sha256": "e333fecd0958d2791872fd767a6a66deb20056d2754dedacf0484580cb613bcc",
+      "size": 20824820,
+      "sha256": "2ce83776c03e25dc22a4b9b940b3cd9337849b56a04d3855f5f731c84c0b237d",
       "name": "LaPluma-2.0.1.zip"
     }
   },
-  "_generated": "2026-12-06 21:30:35"
+  "_generated": "2026-12-06 21:31:38"
 }
