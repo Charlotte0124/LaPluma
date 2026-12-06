@@ -321,15 +321,22 @@ body.read-mode footer{display:none}
 .pick input:checked::after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:2px solid var(--bg);
    border-top:0;border-left:0;transform:rotate(40deg)}
 .msgs{padding:6px 16px 0}
-.m{display:grid;grid-template-columns:26px 26px 1fr;gap:10px;padding:11px 0;animation:fade .2s ease}
+/* 2026-12-06 用户：「会话问 AI 的东西是旧 UI，阅读模式那套才是改过的」——
+   课程页问答改成与阅读页侧栏同一套：无头像，我 = 灰底靠右，羽毛笔 = 白底带边框 + 谁说的小字。 */
+.m{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:12px 0;animation:fade .2s ease}
 .m+.m{border-top:1px dashed var(--line2)}
-.m .pick{padding-top:3px}
-.av{width:24px;height:24px;border-radius:7px;background:var(--card2);border:1px solid var(--line2);display:flex;
-    align-items:center;justify-content:center;font-size:11px;color:var(--sub);font-weight:600}
-.m.u .av{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.m .pick{padding-top:4px}
 .m .bd{min-width:0;font-size:13.5px}
-.bubble{display:inline-block;background:var(--bub);border-radius:11px;padding:8px 13px;max-width:88%}
-.m.a .bd{line-height:1.75;opacity:.94}
+.m .who{font-size:10.5px;color:var(--faint);margin-bottom:4px;letter-spacing:.02em}
+.bubble{display:block;background:var(--bub);border-radius:10px;padding:9px 12px;max-width:86%;
+        font-size:13px;line-height:1.7;margin-left:26px}
+.m.a .bd .body{border:1px solid var(--line2);background:var(--card);border-radius:10px;padding:10px 13px;
+               font-size:13px;line-height:1.75}
+.m.a .bd .body .who{margin-bottom:4px}
+.m.a .bd .body p{margin:0 0 8px}
+.m.a .bd .body p:last-child{margin-bottom:0}
+.m.a .bd .body ul,.m.a .bd .body ol{margin:2px 0 9px;padding-left:18px}
+.m.a .bd .body li{margin:0 0 4px;line-height:1.75}
 .m.a .bd strong{font-weight:600}
 .m.a .bd code{background:var(--code);border-radius:4px;padding:1px 5px;font-family:Consolas,monospace;font-size:12.3px}
 .m.a .bd pre{background:var(--code);border-radius:10px;padding:10px 13px;font-family:Consolas,"Cascadia Mono",monospace;
@@ -3032,11 +3039,13 @@ function renderChat(){
         `</ol></details>` : '';
       const cite = (m.meta||m.cite) ? `<div class="cite">${esc(m.meta||m.cite)}</div>` : '';
       const isUser = (m.role==='user'||m.role==='u');
+      // 2026-12-06：与阅读页侧栏同一套（无头像；我 = 灰底靠右 / 羽毛笔 = 白底带边框 + who 小字）
+      const who = isUser ? '我' : '羽毛笔';
       return `<div class="m ${isUser?'u':'a'}">
         <label class="pick"><input type="checkbox" data-sel="${i}" ${CHAT.sel.has(i)?'checked':''}></label>
-        <div class="av">${isUser?'你':'AI'}</div>
-        <div class="bd">${isUser ? '<span class="bubble">'+esc(m.text)+'</span>'
-          : md(m.text)+cite+src}</div>
+        <div class="bd">${isUser
+          ? '<div class="who">我</div><span class="bubble">'+esc(m.text)+'</span>'
+          : '<div class="body"><div class="who">羽毛笔</div>'+md(m.text)+cite+src+'</div>'}</div>
       </div>`;
     }).join('');
     box.querySelectorAll('[data-sel]').forEach(inp=>inp.onchange=()=>{
