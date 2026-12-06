@@ -1053,7 +1053,9 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
 .upd[hidden]{display:none}
 .upd h5{margin:0 0 4px;font-size:13.5px;color:var(--ink)}
 .upd-sum{margin:0 0 8px;font-size:12.5px;line-height:1.7;color:var(--sub)}
-.upd ul{margin:0 0 10px;padding-left:18px;font-size:12.3px;line-height:1.75;color:var(--sub);max-height:150px;overflow:auto}
+.upd ul{margin:0 0 10px;padding-left:18px;font-size:12.3px;line-height:1.75;color:var(--sub);max-height:150px;overflow:auto;scrollbar-width:none;-ms-overflow-style:none}
+/* 2026-12-06 用户：更新卡里不要显示滚动条，但内容多时仍要能滚 —— 保留 overflow，只把滚动条藏掉 */
+.upd ul::-webkit-scrollbar{width:0;height:0}
 .upd .upd-act{display:flex;gap:8px;align-items:center}
 .upd .upd-act .btn{padding:5px 12px;font-size:12.5px}
 .upd .upd-x{margin-left:auto;border:0;background:transparent;color:var(--faint);font-size:15px;padding:2px 6px}
