@@ -1,27 +1,26 @@
 {
   "schema": "lapluma-feed-v1",
   "product": "LaPluma",
-  "latest": "2.0.0",
-  "title": "v2.0.0 · 正式版首版：上线加固、平板端只读、多设备并发",
-  "released": "2026-12-05",
-  "summary": "正式版首版：上线加固、平板端只读、多设备并发",
+  "latest": "2.0.1",
+  "title": "v2.0.1 · 更新失败修复：清单与安装包对不上时不再把用户卡在「大小不",
+  "released": "2026-12-06",
+  "summary": "更新失败修复：清单与安装包对不上时不再把用户卡在「大小不对」",
   "notes": [
-    "正式版首版：公开仓以当前代码重建（0 个旧提交），版本号定为 2.0.0（高于旧线 1.9.27，旧客户端也能正常收到新版）",
-    "平板只读：局域网端只能阅读、记笔记、收藏、会话",
-    "上线安全：模型 / 密钥 / 保存目录 / 接口地址只许本机改（平板端只能改界面偏好）",
-    "多设备并发：笔记、会话、收藏、配置、翻译历史的读改写加锁，25 个并发写从 3/25 修到 25/25，不再互相覆盖",
-    "上线体验：局域网 http 下「复制」改走 execCommand 兜底",
-    "判据：32 个判据脚本全绿"
+    "更新失败修复：另一台 1.9.25 点「立即更新」报「大小不对：收到 20482143，清单写 20473529」",
+    "取源规则：同版本按清单 _generated 取新的，再优先带 sha256 的",
+    "下载强制刷新：点「立即更新」时强制重取清单",
+    "判据：check-update.py 新增「同版本多源取 _generated 新的清单」一项（14 项全绿）",
+    "界面无变化：本版只改更新链路与判据，界面沿用 v2.0.0"
   ],
-  "image": "https://raw.githubusercontent.com/Charlotte0124/LaPluma/v2.0.0/docs/版本速览/v2.0.0-正式版.png",
-  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v2.0.0",
+  "image": "https://raw.githubusercontent.com/Charlotte0124/LaPluma/v2.0.1/docs/版本速览/v2.0.1-更新修复.png",
+  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v2.0.1",
   "assets": {
     "app": {
-      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.0/LaPluma-2.0.0.zip",
-      "size": 20482143,
-      "sha256": "bfbbebc8294949fcf2ebc63b1b740ee3587ef6e50d4c6027e1434df8d4898d60",
-      "name": "LaPluma-2.0.0.zip"
+      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.1/LaPluma-2.0.1.zip",
+      "size": 20824848,
+      "sha256": "e333fecd0958d2791872fd767a6a66deb20056d2754dedacf0484580cb613bcc",
+      "name": "LaPluma-2.0.1.zip"
     }
   },
-  "_generated": "2026-12-06 14:19:40"
+  "_generated": "2026-12-06 21:30:35"
 }

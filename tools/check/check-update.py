@@ -11,7 +11,7 @@
                     退出后替换并重启，全程不打开浏览器。
     渠道 B（github）Release API → 只给页面与改了什么，点「去看看」走浏览器。
 
-查十三项（全部在临时目录里造，不动真实 dist\\ 与 %USERPROFILE%\\.pluma）：
+查全部项（条数以跑完的 [绿]/[红] 为准；全部在临时目录里造，不动真实 dist\\ 与 %USERPROFILE%\\.pluma）：
   1 清单解析：schema / latest / notes / assets(exe) 都读得出来，且认得出「有新版」
   2 下载校验：真下载一个假包，字节数与 sha256 都对得上，落在 update\\v<版本>\\ 下
   3 资源包与本体：先下本体再下资源包，换上去的仍是本体且 zip 真解压
@@ -159,6 +159,7 @@ def run_checks(raise_on_fail: bool = False) -> int:
             "title": "v9.9.9 · 测试用未来版本", "summary": "成品 PDF 加页脚三要素，更新可一键装",
             "notes": ["PDF 页脚印软件名、项目地址与 AI 免责", "应用内一键下载并替换 exe"],
             "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v9.9.9",
+            "_generated": "2026-12-06 14:19:40",
             "assets": {"exe": {"url": pub_base + "/LaPluma.exe", "size": size,
                                "sha256": sha, "name": "LaPluma.exe"},
                        "res": {"url": pub_base + "/LaPluma-res.zip", "size": res_size,
@@ -385,6 +386,39 @@ def run_checks(raise_on_fail: bool = False) -> int:
             except Exception:  # noqa: BLE001
                 pass
 
+        # --- 多源同版本（2026-12-06 实测）：三个源都是 2.0.0，jsDelivr 缓存着 12-05 的
+        #   旧清单（size 20473529），raw/githack 已是 20482143。只比版本号时谁先到用谁 →
+        #   下载报「大小不对」。同版本必须按 _generated 取新的。
+        stale_same = json.loads(json.dumps(feed))
+        stale_same["_generated"] = "2026-01-01 00:00:00"
+        stale_same["assets"]["exe"]["size"] = 100
+        stale_same["assets"]["res"]["size"] = 100
+        with open(os.path.join(pub, "feed_same_stale.json"), "w", encoding="utf-8") as f:
+            json.dump(stale_same, f, ensure_ascii=False)
+        port5b = free_port()
+        base5b = "http://127.0.0.1:%d" % port5b
+        app5b = start_app(port5b, {"PLUMA_HOME": os.path.join(tmp, "home5b"),
+                                   "PLUMA_FEED_URLS": pub_base + "/feed_same_stale.json," + pub_base + "/feed.json"},
+                          os.path.join(tmp, "app5b.log"))
+        try:
+            if wait_up(base5b):
+                u5b = http_json(base5b + "/api/update?force=1")
+                got_size = int(((u5b.get("assets") or {}).get("exe") or {}).get("size") or 0)
+                want_size = int((feed.get("assets") or {}).get("exe", {}).get("size") or 0)
+                ok5b = (str(u5b.get("latest")) == "9.9.9" and got_size == want_size
+                        and want_size > 100)
+                note(ok5b, "同版本多源：取 _generated 新的清单（不被 CDN 旧 size 带偏）",
+                     "size=%s 期望=%s" % (got_size, want_size))
+                red += 0 if ok5b else 1
+            else:
+                note(False, "同版本多源：服务没起来")
+                red += 1
+        finally:
+            try:
+                app5b.terminate()
+            except Exception:  # noqa: BLE001
+                pass
+
         # --- 9 版本行文案：仓库比本机旧时回 older=true，界面据此说「本机已更新」而不是「已是最新」
         #   （2026-11-25 真事：发版 5 分钟内镜像还是 1.9.19，设置页写「已是最新」像自相矛盾）
         p6 = free_port()
@@ -559,7 +593,7 @@ def main() -> int:
     if red:
         print("\n结论：%d 条红" % red)
         return 1
-    print("\n结论：十三项全绿")
+    print("\n结论：%d 项全绿" % len(RESULT))
     return 0
 
 

@@ -15,7 +15,7 @@
 
 <div align="center">
 
-<a href="https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.0/LaPluma-2.0.0.zip"><img src="https://img.shields.io/badge/⬇_下载_v2.0.0-C8202C?style=for-the-badge&logo=windows&logoColor=white" height="40" alt="下载"></a>
+<a href="https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.1/LaPluma-2.0.1.zip"><img src="https://img.shields.io/badge/⬇_下载_v2.0.1-C8202C?style=for-the-badge&logo=windows&logoColor=white" height="40" alt="下载"></a>
 &nbsp;
 <a href="一键启动.ps1"><img src="https://img.shields.io/badge/▶_一键启动-2F7D4F?style=for-the-badge&logo=powershell&logoColor=white" height="40" alt="一键启动"></a>
 &nbsp;
@@ -30,7 +30,7 @@
 ![license](https://img.shields.io/badge/license-MIT-171714?style=flat-square)
 ![content](https://img.shields.io/badge/示例内容-CC_BY--NC_4.0-171714?style=flat-square)
 ![python](https://img.shields.io/badge/python-3.12-171714?style=flat-square)
-![version](https://img.shields.io/badge/version-2.0.0-171714?style=flat-square)
+![version](https://img.shields.io/badge/version-2.0.1-171714?style=flat-square)
 ![gates](https://img.shields.io/badge/三道门-绿才出门-C8202C?style=flat-square)
 ![offline](https://img.shields.io/badge/出_PDF-不需要密钥-2F7D4F?style=flat-square)
 
@@ -252,12 +252,12 @@ A/B/C 三层可离线运行；仅「让模型撰写新内容」时才需要 D �
 <!-- 最近更新:begin（由 tools/sync-readme.py 生成，别手改） -->
 | 版本 | 日期 | 这一版做了什么 |
 |:--|:--|:--|
+| **v2.0.1** | 12-06 | 更新失败修复：清单与包对不上时不再卡住 |
 | **v2.0.0** | 12-05 | 正式版首版：上线加固、平板端只读、多设备并发 |
 | **v1.9.27** | 12-03 | 注释卡改成可自由拖动的浮窗、侧栏卡可拖成引用笔记；讲义每节「讲法」改「章节引言」+ 列点重点 |
 | **v1.9.26** | 11-30 | 阅读器加「并排对照原件」：左讲义右原件，页码与缩放各自独立；出处只翻右侧；浅色白底不反相 |
 | **v1.9.25** | 11-29 | 修「一天内不再提醒」的确认提示；点完会看到「一天内不再提示」，24 小时内不再弹 |
-| **v1.9.24** | 11-25 | 阅读空态只留最近阅读；侧栏加「列表」在同课程内换成品/原件；会话给开场白与示例；修掉偶尔半屏黑 |
-| — | — | 更早的 40 个版本 → [CHANGELOG](CHANGELOG.md) |
+| — | — | 更早的 41 个版本 → [CHANGELOG](CHANGELOG.md) |
 <!-- 最近更新:end -->
 
 ## 目录

@@ -133,7 +133,7 @@ HOST, PORT = "127.0.0.1", 8765
 #   每次打开/刷新阅读器都全量重传（本机无感，平板走 WiFi 明显）。
 #   index.html 必须仍走 no-store（改完界面要能立刻看到新版）。
 _STATIC_ETAG = {}
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 # v1.9.15 起分发只走文件夹（仓库目录 + 启动羽毛笔.cmd）；单文件 exe 已退役，见 AGENTS.md 六。
 APP_NAME = "羽毛笔 La Pluma"
 
@@ -2830,7 +2830,9 @@ DOC_ROOT = paths.data_or_res("docs")
 UPDATE_API = (os.environ.get("PLUMA_UPDATE_URL")
               or "https://api.github.com/repos/Charlotte0124/LaPluma/releases/latest")
 UPDATE_CACHE = os.path.join(USER_DIR, "update.json")
-UPDATE_TTL = 6 * 3600        # 6 小时内不重复问 GitHub（人家有限流，也不该一直转）
+# 2026-12-06：6 小时太长——发版后 CDN 可能还挂着旧清单，6 小时里点几次
+#   「检查更新」都拿同一份旧 size，下载必然报「大小不对」。降到 30 分钟。
+UPDATE_TTL = 30 * 60         # 30 分钟内不重复问 GitHub（人家有限流，也不该一直转）
 
 
 def _doc_path(rel: str) -> str:
@@ -3007,7 +3009,16 @@ def _try_feed(url: str) -> dict:
             "summary": str(body.get("summary") or ""),
             "notes": [str(x) for x in (body.get("notes") or []) if str(x).strip()][:6],
             "url": str(body.get("page") or ""), "assets": _norm_assets(body.get("assets")),
-            "checked": time.strftime("%Y-%m-%d %H:%M"), "source": url}
+            "checked": time.strftime("%Y-%m-%d %H:%M"), "source": url,
+            # 多源同版本时要能分辨「哪份清单更新」：_generated 是清单生成时间。
+            "generated": str(body.get("_generated") or "")}
+
+
+def _feed_score(c: dict) -> tuple:
+    """同版本多源排序用：清单生成时间新的优先；再优先带 sha256 的（能强校验）。"""
+    has_sha = any(isinstance(v, dict) and v.get("sha256")
+                  for v in (c.get("assets") or {}).values())
+    return (str(c.get("generated") or ""), 1 if has_sha else 0)
 
 
 def _fetch_feed() -> dict:
@@ -3033,6 +3044,14 @@ def _fetch_feed() -> dict:
                 if best is None or _ver_num(cand["latest"]) > _ver_num(best["latest"]):
                     if best is not None:
                         cand.setdefault("stale_sources", []).append(best["source"])
+                    best = cand
+                elif (_ver_num(cand["latest"]) == _ver_num(best["latest"])
+                      and _feed_score(cand) > _feed_score(best)):
+                    # 2026-12-06 实测：同是 2.0.0，jsDelivr 缓存着 12-05 的旧清单
+                    #   （size 20473529），raw/githack 已是 20482143。只比版本号时
+                    #   谁先到用谁 → 界面上「立即更新」必报「大小不对」。
+                    #   同版本按 _generated 取新的，才能让下载校验和真实资产对上。
+                    cand.setdefault("stale_sources", []).append(best["source"])
                     best = cand
                 else:
                     best.setdefault("stale_sources", []).append(url)
@@ -3200,7 +3219,9 @@ def start_download(asset: str = "exe") -> dict:
     """开一个后台线程下包；进度靠 /api/update/progress 轮询（断点续传不做，重下更省事）。"""
     if UPD.get("busy"):
         return {"ok": False, "error": "上一份还在下，等它完成"}
-    data = check_update()
+    # 2026-12-06：下载是用户明确点的动作，必须拿最新清单——缓存里的旧 size
+    #   会让「立即更新」必报「大小不对」（另一台 1.9.25 实测）。
+    data = check_update(force=True)
     if not data.get("ok"):
         return {"ok": False, "error": data.get("error") or "拿不到更新信息"}
     assets = data.get("assets") or {}
