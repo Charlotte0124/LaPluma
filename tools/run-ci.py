@@ -37,6 +37,7 @@ JOBS = [
     ("check-folder-core.py", "文件夹版核心：启动器 / 数据根"),
     ("check-draft-json.py", "模型返回 JSON 容错"),
     ("check-draft-chunks.py", "超长课件分块与表格"),
+    ("check-dual-lang.py", "单本中英双版 / 合订本只中文 / 详细程度升级"),
     ("check-figure-pick.py", "课件图按重要性选"),
     ("check-citation-jump.py", "「课件 p.N」可跳回原件"),
     ("check-annotations.py", "讲义术语注释规则与接口"),

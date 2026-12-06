@@ -419,6 +419,7 @@ def lesson_meta(course: str) -> dict:
         m_en = re.search(r'"en":\s*"([^"]*)"', text)
         m_orig = re.search(r'"orig":\s*"([^"]*)"', text)
         m_lang = re.search(r'"lang":\s*"([^"]*)"', text)
+        m_detail = re.search(r'"profile"\s*:\s*\{[^}]*?"level"\s*:\s*"([^"]+)"', text, re.S)
         en_path = paths.data_or_res(course, "_lessons", no + ".en.py")
         _orig = (m_orig.group(1) if m_orig else "")
         _stub = ("stub-from:" in text or "原件导入占位" in text)
@@ -430,6 +431,7 @@ def lesson_meta(course: str) -> dict:
                    "subtitle": (m_zh.group(1) if m_zh else ""),
                    "en": (m_en.group(1) if m_en else ""),
                    "lang": (m_lang.group(1) if m_lang else "zh"),
+                   "detail": (m_detail.group(1) if m_detail else "compact"),
                    "stub": _stub,
                    # 已成稿：原件还在 + 成品已出（两条都要，见函数头注释）
                    "done": bool(_stem and not _stub and _stem in orig_stems and _haspdf),
@@ -437,12 +439,143 @@ def lesson_meta(course: str) -> dict:
     return out
 
 
-def ensure_body(course: str, no: str, lang: str, emit) -> int:
-    """点「开始生成」前补齐正文：占位讲次用 DeepSeek 写；全英档没有英文版就生成英文版。
+# ---------- 成品：一讲每种语言只留一份（2026-12-06 用户定） ----------
+# 用户原话：「只会同时存在同一中文或者英语的成品（也就是说最多存在两款成品）」。
+# 所以「重新生成」不能再靠「新文件另起一个名字」堆着——同语言旧成品在成功出稿后移进 _trash，
+# 只留这一次的。这里的判断只看文件名：<讲号>_…_讲义.pdf = 中，<讲号>_…_讲义_EN.pdf = 英。
+def product_lang(name: str) -> str:
+    return "en" if str(name or "").lower().endswith("_en.pdf") else "zh"
+
+
+def product_no(name: str) -> str:
+    return str(name or "").split("_", 1)[0]
+
+
+def lesson_products(course: str, no: str) -> list:
+    """这一讲的中/英成品（两根都看，同名以数据根为准）；只读，不写盘。"""
+    out, seen = [], set()
+    for root in (paths.DATA_ROOT, paths.RES_ROOT):
+        d = os.path.join(root, course, "01_讲义")
+        if not d or not os.path.isdir(d):
+            continue
+        for fn in sorted(os.listdir(d)):
+            if fn in seen or not fn.lower().endswith(".pdf") or product_no(fn) != no:
+                continue
+            seen.add(fn)
+            full = os.path.join(d, fn)
+            out.append({"name": fn, "rel": "%s/01_讲义/%s" % (course, fn),
+                        "lang": product_lang(fn), "pages": _pages(full),
+                        "mtime": os.path.getmtime(full)})
+    out.sort(key=lambda x: (-x["mtime"], x["name"]))
+    return out
+
+
+def prune_lesson_products(course: str, no: str, lang: str, keep: str = "") -> list:
+    """同语言旧成品移进 _trash，只留 keep 这一份；返回被移走的文件名。
+
+    只在**本次生成成功之后**调用：失败时旧成品必须还在，不能为了「只剩一份」把可读的那份删掉。
+    """
+    removed = []
+    d = os.path.join(ROOT, _safe_code(course), "01_讲义")
+    if not os.path.isdir(d):
+        return removed
+    for fn in sorted(os.listdir(d)):
+        if product_no(fn) != no or product_lang(fn) != lang:
+            continue
+        if keep and fn == keep:
+            continue
+        try:
+            trash_move(os.path.join(d, fn))
+            removed.append(fn)
+        except Exception:  # noqa: BLE001
+            pass
+    return removed
+
+
+def generate_langs(form: str, body: dict) -> list:
+    """这次要出哪几种语言：单本默认中英各一份；合订本默认只中文。
+
+    显式给 langs 就照给的（界面用）；老界面只给 lang 时仍兼容：合订本照 lang，
+    单本一律按新口径出两份——单本只出一份会让阅读页的中英切换永远缺一边。
+    """
+    want = body.get("langs")
+    if isinstance(want, list) and want:
+        picked = [x for x in ("zh", "en") if str(x).lower() in {str(w).lower() for w in want}]
+        return picked or ["zh"]
+    if form == "book":
+        return ["en"] if str(body.get("lang") or "").lower().startswith("en") else ["zh"]
+    # 老界面每次都会带 lang：先照它，别让还没更新的界面突然多花一次英文生成的钱。
+    # 新界面不带 lang、只带 langs（或都不带）→ 走「单本默认两份」。
+    if body.get("lang"):
+        return ["en"] if str(body.get("lang")).lower().startswith("en") else ["zh"]
+    return ["zh", "en"]
+
+
+def book_lang_error(course: str) -> dict:
+    """合订本选英文时的拒绝理由（2026-12-06 用户：不能只说「暂只出全中」）。"""
+    ens = [n for n in find_lesson(course)
+           if os.path.isfile(paths.data_or_res(course, "_lessons", n + ".en.py"))]
+    return {
+        "ok": False, "code": "book_zh_only",
+        "error": "合订本只出中文：一本里不能同时装两种语言，阅读页也没有中英切换。",
+        "why": ("合订本是一份连续的 PDF（一张封面 + 一张总目录 + 各讲正文），"
+                "中英切换需要「同一页序换一份文件」，合订本做不到；"
+                "而且各讲的章锚点是中文标题，英文版另起一份才对得齐。"),
+        "how": "要英文：把成品形态改成「单本」，选多讲生成（默认每讲中英各一份），再在阅读页切换。",
+        "en_lessons": ens,
+        "suggest": {"form": "single", "langs": ["zh", "en"]},
+    }
+
+
+def lesson_siblings(course: str, doc: str) -> dict:
+    """「这份讲义有没有中文 / 英文 / 原件」——阅读页的中英切换与列表分组都用这一处判断。"""
+    course = _safe_code(course or DEFAULT_COURSE)
+    base = os.path.basename(str(doc or "").replace("\\", "/"))
+    if "合订本" in base:
+        book = None
+        for root in (paths.DATA_ROOT, paths.RES_ROOT):
+            full = os.path.join(root, course, "01_讲义", base)
+            if os.path.isfile(full):
+                book = {"name": base, "rel": "%s/01_讲义/%s" % (course, base),
+                        "lang": "zh", "pages": _pages(full), "mtime": os.path.getmtime(full)}
+                break
+        return {"ok": True, "course": course, "no": "", "book": True,
+                "zh": book, "en": None, "orig": None,
+                "why": "合订本只出中文：英文请用单本逐讲出，再在阅读页切换"}
+    no = lesson_of_doc(course, base)
+    if not no:
+        return {"ok": False, "course": course, "error": "认不出这份 PDF 属于哪一讲：%s" % base}
+    prods = lesson_products(course, no)
+    # 当前打开的这份优先认自己那一档，别在「旧名还没清掉」时把切换按钮指到别的文件
+    cur = next((x for x in prods if x["name"] == base), None)
+    zh = cur if (cur and cur["lang"] == "zh") else next((x for x in prods if x["lang"] == "zh"), None)
+    en = cur if (cur and cur["lang"] == "en") else next((x for x in prods if x["lang"] == "en"), None)
+    detail = "compact"
+    try:
+        meta = lesson_meta(course).get(no) or {}
+        detail = meta.get("detail") or "compact"
+    except Exception:  # noqa: BLE001
+        pass
+    orig = None
+    try:
+        full, name = _engine("_draft").source_of(course, no)
+        orig = {"name": name, "rel": "%s/%s/%s" % (course, ORIG_DIR, name), "pages": _pages(full)}
+    except Exception:  # noqa: BLE001
+        orig = None
+    return {"ok": True, "course": course, "no": no, "book": False,
+            "zh": zh, "en": en, "orig": orig, "detail": detail}
+
+
+def ensure_body(course: str, no: str, lang: str, emit,
+                detail: str | None = None, weights: dict | None = None) -> int:
+    """点「开始生成」前补齐正文：占位讲次用 DeepSeek 写；没有英文版就生成英文版；
+    选了更高档位（精简 → 详细）就在旧稿上扩写，不重做。
 
     返回 0 = 可以继续生成；非 0 = 停（日志已经写进 emit）。
     """
     lang = "en" if str(lang).lower().startswith("en") else "zh"
+    prof = _engine("_profile")
+    level = prof.normalize(detail)
     en_path = paths.data_or_res(course, "_lessons", no + ".en.py")
     zh_path = paths.data_or_res(course, "_lessons", no + ".py")
     text = ""
@@ -451,13 +584,26 @@ def ensure_body(course: str, no: str, lang: str, emit) -> int:
             text = fh.read(6000)
     except Exception:  # noqa: BLE001
         pass
-    need = (lang == "en" and not os.path.isfile(en_path)) or \
-           (lang == "zh" and ("stub-from:" in text or "原件导入占位" in text))
-    if not need:
+    stub = ("stub-from:" in text or "原件导入占位" in text)
+    cur = "compact"
+    try:
+        old = _engine("_draft")._load_lesson_data(course, no, lang)
+        if old and old.get("sections") and not old.get("stub"):
+            cur = ((old.get("profile") or {}).get("level")) or "compact"
+    except Exception:  # noqa: BLE001
+        pass
+    need_en = lang == "en" and not os.path.isfile(en_path)
+    need_stub = lang == "zh" and stub
+    need_up = prof.is_upgrade(cur, level)
+    if not (need_en or need_stub or need_up):
         return 0
+    if need_up:
+        emit("[档位] %s：在%s的基础上扩写（旧节、旧出处、已导出的图都复用）"
+             % (prof.summary_line(level), prof.summary_line(cur)))
     try:
         mod = _engine("_draft")
-        info = mod.draft(course, no, lang, emit=emit, model=load_cfg().get("model"))
+        info = mod.draft(course, no, lang, emit=emit, model=load_cfg().get("model"),
+                         detail=level, weights=weights)
         log_usage(info.get("model") or load_cfg().get("model") or "",
                   info.get("usage") or {})
         return 0
@@ -474,13 +620,13 @@ def ensure_body(course: str, no: str, lang: str, emit) -> int:
                 tried = "（查过 %d 处：%s）" % (len(hit), "；".join(hit[:3]))
             except Exception:  # noqa: BLE001
                 pass
-            emit("[停] 这一讲是导入的占位，正文要由模型补，但本机没配置 API 钥匙。")
+            emit("[停] 这一%s的正文要由模型补/扩写，但本机没配置 API 钥匙。"
+                 % ("英文版" if lang == "en" else "讲"))
             emit("     到「设置」里填一次（只存本机 %s），再点开始生成。%s"
                  % (USER_DIR, tried))
         else:
             emit("[停] 补正文失败：%r" % (e,))
         return 1
-
 
 def load_ask_module():
     """engine/_ask.py 当模块用（检索 + 提示词）。"""
@@ -736,7 +882,11 @@ def discover_courses():
                 full = os.path.join(pdfs, fn)
                 files.append({"name": fn, "rel": "%s/01_讲义/%s" % (name, fn),
                               "size_kb": round(os.path.getsize(full) / 1024),
-                              "pages": _pages(full)})
+                              "pages": _pages(full),
+                              # 2026-12-06：列表按「中文 / 英文 / 原件」分组用；合订本单独标出来
+                              "lang": ("zh" if "合订本" in fn else product_lang(fn)),
+                              "no": ("" if "合订本" in fn else product_no(fn)),
+                              "kind": ("book" if "合订本" in fn else "lesson")})
         lessons = sorted(x[:-3] for x in os.listdir(les)
                          if x.endswith(".py") and not x.endswith(".en.py")) if os.path.isdir(les) else []
         out.append({"code": name, "title": m.get("title", name), "en": m.get("en", ""),
@@ -1881,6 +2031,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._bytes(buf.getvalue(),
                                    "%s_讲义_选%d份.zip" % (_safe_code(code), len(picked)),
                                    "application/zip")
+            if u.path == "/api/siblings":
+                # 2026-12-06：阅读页的中英切换 / 列表分组只认这一处判断（中 / 英 / 原件有没有）。
+                return self._json(lesson_siblings(q.get("code", [DEFAULT_COURSE])[0],
+                                                  q.get("p", [""])[0]))
             if u.path == "/api/pdf":
                 rel = q.get("p", [""])[0]
                 # dl=1 → 当附件下载（导出用）；默认 inline 给 pdf.js 读
@@ -2645,45 +2799,77 @@ class Handler(BaseHTTPRequestHandler):
                 no = str(body.get("lesson", "")).strip()
                 course = str(body.get("course", DEFAULT_COURSE)).strip()
                 form = str(body.get("form", "single")).strip() or "single"
-                # 2026-11-18：输出模式（语言档）。全中 = 中文 + 专业术语英文；全英 = 英文 + 专有名称中文。
-                lang = "en" if str(body.get("lang") or "zh").lower().startswith("en") else "zh"
+                prof = _engine("_profile")
+                level = prof.normalize(body.get("detail"))
+                weights = body.get("weights") if isinstance(body.get("weights"), dict) else None
+                # 2026-12-06：单本默认中英各一份；合订本只出中文（判断收在 generate_langs，自检可单测）。
+                langs = generate_langs(form, body)
                 t0 = time.time()
                 set_prog("准备", 5, on=True)
                 if form == "book":
-                    if lang == "en":
-                        return self._json({"ok": False,
-                                           "error": "合订本暂只出全中；要英文版请用「单本」逐讲生成"}, 400)
+                    if "en" in langs:
+                        # 「更细」的拒绝：说清为什么、哪些讲其实有英文、下一步怎么走。
+                        return self._json(book_lang_error(course), 400)
                     # 合订本：默认全部讲，按讲号顺序（B 口径：去掉各讲封面与目录）
                     log, rc = _inproc("_book", [], course, "main")
                     copied = ""
                     if rc == 0:
                         copied = self._copy_out(course, "%s_九讲合订本" % course,
                                                 str(body.get("save_dir") or ""))
+                    set_prog("完成" if rc == 0 else "有红项", 100, on=False)
                     return self._json({"ok": rc == 0, "log": log, "form": "book",
+                                       "langs": {"zh": {"ok": rc == 0, "log": log}},
                                        "seconds": round(time.time() - t0, 1), "copied": copied})
                 avail = sorted(x[:-3] for x in os.listdir(os.path.join(paths.course_dir(course), "_lessons"))
                                if x.endswith(".py") and not x.endswith(".en.py")) \
                     if os.path.isdir(os.path.join(paths.course_dir(course), "_lessons")) else []
                 if no not in avail:
                     return self._json({"ok": False, "error": "没有这一讲：%s" % no}, 400)
-                pre = []
-                def emit_pre(s):
-                    pre.append(s)
-                    prog_from_log(s)
-                if ensure_body(course, no, lang, emit_pre) != 0:
-                    set_prog("补正文失败", 100, on=False)
-                    return self._json({"ok": False, "log": "\n".join(pre), "form": "single",
-                                       "lang": lang, "seconds": round(time.time() - t0, 1)})
-                set_prog("生成讲义源", 65)
-                log, rc = _inproc("_make", [no], course, "make", lang=lang)
-                for line in str(log).splitlines():
-                    prog_from_log(line)
-                log = "\n".join([x for x in pre + [log] if x])
-                copied = ""
-                if rc == 0 and body.get("save_dir"):
-                    copied = self._copy_out(course, no, str(body["save_dir"]), lang=lang)
-                set_prog("完成" if rc == 0 else "有红项", 100, on=False)
-                return self._json({"ok": rc == 0, "log": log, "form": "single", "lang": lang,
+
+                results, logs, products, copied = {}, [], [], []
+                for lang in langs:
+                    pre = []
+                    def emit_pre(s, _lang=lang):
+                        pre.append(s)
+                        prog_from_log(s)
+                    set_prog("补正文（%s）" % ("English" if lang == "en" else "中文"), 15)
+                    if ensure_body(course, no, lang, emit_pre, detail=level, weights=weights) != 0:
+                        logs.append("\n".join(["## %s" % ("EN" if lang == "en" else "中文")] + pre))
+                        results[lang] = {"ok": False, "log": "\n".join(pre)}
+                        break
+                    set_prog("生成讲义源（%s）" % ("English" if lang == "en" else "中文"), 55)
+                    log, rc = _inproc("_make", [no], course, "make", lang=lang)
+                    for line in str(log).splitlines():
+                        prog_from_log(line)
+                    body_log = "\n".join([x for x in pre + [log] if x])
+                    logs.append("## %s\n%s" % ("EN" if lang == "en" else "中文", body_log))
+                    item = {"ok": rc == 0, "log": body_log, "lang": lang}
+                    if rc == 0:
+                        # 同语言只留这一次的成品：新文件按 mtime 最新认出来，旧名（标题变过）移进 _trash。
+                        prods = lesson_products(course, no)
+                        new = next((x for x in prods if x["lang"] == lang), None)
+                        if new:
+                            item["pdf"] = new["rel"]
+                            item["pages"] = new["pages"]
+                            products.append(new)
+                            removed = prune_lesson_products(course, no, lang, new["name"])
+                            if removed:
+                                item["replaced"] = removed
+                                body_log += "\n[成品] 旧%s版移入回收站：%s" % (
+                                    "英" if lang == "en" else "中", "、".join(removed))
+                        if body.get("save_dir"):
+                            c = self._copy_out(course, no, str(body["save_dir"]), lang=lang)
+                            if c:
+                                copied.append(c)
+                    results[lang] = item
+                    if rc != 0:
+                        break
+                ok = bool(results) and all(x.get("ok") for x in results.values()) and len(results) == len(langs)
+                set_prog("完成" if ok else "有红项", 100, on=False)
+                return self._json({"ok": ok, "log": "\n\n".join(logs), "form": "single",
+                                   "langs": results, "lang": "+".join(langs),
+                                   "partial": len(results) < len(langs),
+                                   "products": products, "detail": level,
                                    "seconds": round(time.time() - t0, 1), "copied": copied})
             if u.path == "/api/ask":
                 # 问课件：先检索，再由模型回答。
@@ -2793,10 +2979,12 @@ class Handler(BaseHTTPRequestHandler):
             return ""
         # 生成物一律写在数据根（paths.data），自带示例课程也一样——不从资源根拷
         src_dir = os.path.join(ROOT, course, "01_讲义")
-        hit = [f for f in os.listdir(src_dir) if f.startswith(no + "_") and f.endswith(".pdf")]
-        # 同一讲可能有中文版与英文版：全英档只取 _EN.pdf，别把中文那份复制过去
-        if lang == "en":
-            hit = [f for f in hit if f.endswith("_EN.pdf")] or hit
+        # 同一讲有中文版与英文版：按语言取对应那份；同语言只留一份时取最新的
+        book = "合订本" in str(no)
+        hit = [f for f in os.listdir(src_dir)
+               if (f.startswith(str(no)) if book else product_no(f) == no)
+               and f.lower().endswith(".pdf") and product_lang(f) == lang]
+        hit.sort(key=lambda f: os.path.getmtime(os.path.join(src_dir, f)), reverse=True)
         if not hit:
             return ""
         dst = dest if os.path.isabs(dest) else os.path.join(ROOT, dest)

@@ -38,6 +38,7 @@ for _p in (paths.res("api"), paths.res("engine")):
         sys.path.insert(0, _p)
 
 import client  # noqa: E402  api\client.py
+import _profile  # noqa: E402  详细程度档案（engine/_profile.py）
 
 MAX_SRC = 45000          # 一次送进模型的源文本上限（字符）
 MAX_FIGS = 40            # 最多抽多少张课件页图（整页截图）
@@ -434,8 +435,19 @@ def real_figure_pages(pdf: str) -> set:
     return out
 
 
+def _save_fig_manifest(path: str, key: dict | None, figs: list) -> None:
+    """记下「这份课件导出了哪些图」，下次同一份课件可直接复用（写失败不影响生成）。"""
+    if not key:
+        return
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"key": key, "figs": [[a, int(b)] for a, b in figs]}, f, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def extract_figures(pdf: str, course: str, no: str, emit=print,
-                    fig_pages=(), fig_skip=()) -> list:
+                    fig_pages=(), fig_skip=(), cap: int = MAX_FIGS) -> list:
     """把课件页导出成整页 PNG，供模型用 fig 块引用。
 
     2026-11-19 用户：「生成的东西少了引用课件 PDF 原文截图图片」——讲义要以课件为依据，
@@ -462,6 +474,26 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
     except Exception as e:  # noqa: BLE001
         emit("[图] 建目录失败（%r），抽不了课件页图；这一讲不会有原件图：%s" % (e, out_root))
         return []
+    # 2026-12-06：同一份课件、同一组 FIG_PAGES/FIG_SKIP、同样够用的名额 → 直接复用上次导出。
+    #   升级详细版会再走一次 draft()，图没变就不该重导几十张 PNG（省时间，也省重新裁图的误差）。
+    man = os.path.join(out_root, "_figs.json")
+    cache_key = None
+    try:
+        st = os.stat(pdf)
+        cache_key = {"size": st.st_size, "mtime_ns": st.st_mtime_ns,
+                     "pages": [int(x) for x in fig_pages], "skip": [int(x) for x in fig_skip]}
+        cached = json.load(open(man, encoding="utf-8"))
+        if cached.get("key") == cache_key:
+            assets = paths.data(course, "06_笔记", "assets")
+            figs = [(x[0], int(x[1])) for x in (cached.get("figs") or [])
+                    if os.path.isfile(os.path.join(assets, *str(x[0]).split("/")))]
+            if figs:
+                n = max(1, int(cap))
+                emit("[图] 复用上次导出的 %d 张课件页图（课件没变，不重导；名额 %d）"
+                     % (min(len(figs), n), n))
+                return figs[:n]
+    except Exception:  # noqa: BLE001
+        pass
     # 清掉上一轮导出的页图：换课件重导时旧图会混进清单（gen/ 是生成物，删了可重导）
     stale = 0
     for fn in os.listdir(out_root):
@@ -517,16 +549,16 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
             skipped = {int(p) for p in fig_skip if 1 <= int(p) <= total}
             if not scored and not forced:
                 # 一页真图都没有（纯文字 / 矢量版式）：整页兜底导出，别静默给一份没图的讲义
-                cap = min(MAX_FIGS, FALLBACK_FIGS)
+                capn = min(cap, FALLBACK_FIGS)
                 for i, page in enumerate(doc, 1):
-                    if len(out) >= cap:
+                    if len(out) >= capn:
                         break
                     if not (page.get_text("text") or "").strip():
                         continue        # 空白页不导
                     name = _save_page_png(page, out_root, i)
                     if name:
                         out.append(("gen/%s/%s" % (no, name), i))
-                    if len(out) >= cap:
+                    if len(out) >= capn:
                         break
                 if out:
                     emit("[图] 这份课件 %d 页都没有内容图（纯文字/矢量版式）：改为整页导出 %d 页，"
@@ -537,16 +569,17 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
                 # 注意：这里必须把整页兜底导出的清单返回出去（HEAD 版本就是这样）。
                 #   2026-11-23 我重写这个函数时只写了 return []，结果纯文字课件「导了 6 页却说
                 #   没有可用页图」，提示词里一张图都没有——由 check-draft-chunks 第 1 项抓出来。
+                _save_fig_manifest(man, cache_key, out)
                 return out
 
-            keep = [p for p in forced if p not in skipped][:MAX_FIGS]
+            keep = [p for p in forced if p not in skipped][:cap]
             for i, _s in scored:
-                if len(keep) >= MAX_FIGS:
+                if len(keep) >= cap:
                     break
                 if i in skipped or i in keep:
                     continue
                 keep.append(i)
-            keep = sorted(set(keep))[:MAX_FIGS]
+            keep = sorted(set(keep))[:cap]
             if not keep:
                 emit("[图] 一页可用的课件图都没有（真图全被 FIG_SKIP 排除，或都是模板徽标）→ 这一讲不带原件图")
             for i in keep:
@@ -569,29 +602,32 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
     if dropped:
         head = "、".join("p.%d(分 %.1f)" % (i, s) for i, s in dropped[:8])
         emit("[图] 名额 %d 张不够：另有 %d 页真图没进讲义 —— %s%s（要指定就写 FIG_PAGES / FIG_SKIP）"
-             % (MAX_FIGS, len(dropped), head, " 等" if len(dropped) > 8 else ""))
+             % (cap, len(dropped), head, " 等" if len(dropped) > 8 else ""))
     if forced or skipped:
         emit("[图] 手写指定覆盖：FIG_PAGES=%r FIG_SKIP=%r" % (list(forced), sorted(skipped)))
+    _save_fig_manifest(man, cache_key, out)
     return out
 
 
-def _fig_help(figs: list, lang: str) -> str:
+def _fig_help(figs: list, lang: str, per_section: int = 1) -> str:
     """把图清单 + 用法说明紧贴在用户输入末尾：模型最容易照着最近的格式写。
 
     2026-11-21：只在 system 里写一条「有图就引用」时，模型经常只写文字描述、不写 fig 块；
-    把清单和「每节 1 张、路径原样照抄」贴到源文本后面，比远在 system 里的规矩更容易被照做。
+    把清单和「每节几张、路径原样照抄」贴到源文本后面，比远在 system 里的规矩更容易被照做。
+    2026-12-06：张数跟着详细程度走（精简 1 张 / 详细 2 张），不再写死 1。
     """
     if not figs:
         return ""
+    n = max(1, int(per_section or 1))
     rows = "\n".join("p.%d → %s" % (pg, rel) for rel, pg in figs)
     if lang == "en":
         return ("\n\nExported source-slide images for this lecture (use fig blocks; copy the path EXACTLY, "
                 "do not rename it or add a prefix):\n" + rows +
-                "\n\nFor EVERY content section (except §0) add ONE fig block at the end of body, in page order:\n"
+                "\n\nFor EVERY content section (except §0) add %d fig block(s) at the end of body, in page order:\n" % n +
                 '["fig", "<exact path from the list above>", "what the slide shows（课件 p.N）"]\n'
                 'Never just write "see the figure" in prose without a fig block.')
     return ("\n\n本讲导出的课件页图（fig 块只能引用这些路径，原样照抄，不要改名或加前缀）：\n" + rows +
-            "\n\n每个内容节（§0 导读除外）在正文末尾放 1 个 fig 块，按课件页顺序取图：\n"
+            "\n\n每个内容节（§0 导读除外）在正文末尾放 %d 个 fig 块，按课件页顺序取图：\n" % n +
             '["fig", "<上面清单里的原路径>", "这张图画的是什么（课件 p.N）"]\n'
             "不要只在正文里写「见图」而不用 fig 块。")
 
@@ -918,42 +954,173 @@ def _ask_lesson(sysmsg: str, body: str, fig_help: str, note: str,
             raise ValueError("\u6a21\u578b\u8fde\u7eed\u4e24\u6b21\u90fd\u6ca1\u7ed9\u51fa\u5408\u6cd5 JSON\uff08%s / %s\uff09\u3002\u539f\u6587\u5df2\u5b58\uff1a%s\u3001%s \u2014\u2014 \u628a\u8fd9\u884c\u53d1\u4f5c\u8005\uff0c\u6216\u76f4\u63a5\u518d\u70b9\u4e00\u6b21\u751f\u6210\u3002"
                              % (e1.__class__.__name__, e2.__class__.__name__, dump1, dump2)) from e2
 
+def _load_lesson_data(course: str, no: str, lang: str = "zh") -> dict | None:
+    """读现有 LESSON（升级详细版要在旧稿上刷新；读不到返回 None，不抛）。"""
+    path = lesson_path(course, no, lang)
+    if not os.path.isfile(path):
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("lesson_%s_%s" % (no, lang), path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        data = getattr(mod, "LESSON", None)
+        return data if isinstance(data, dict) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _citations(data: dict) -> set:
+    """这份数据里所有「课件 p.N」的页码集合（扩写后必须只增不减）。"""
+    try:
+        return set(re.findall(r"课件\s*p\.\s*(\d+)", json.dumps(data, ensure_ascii=False)))
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def _expansion_problems(old: dict, new: dict) -> list:
+    """扩写守门：节数/节标题、已有出处、术语条数、自测题数都不许缩水。"""
+    bad = []
+    a, b = old.get("sections") or [], new.get("sections") or []
+    if len(a) != len(b):
+        bad.append("节数 %d → %d" % (len(a), len(b)))
+    else:
+        for i, (x, y) in enumerate(zip(a, b)):
+            if str(x.get("zh") or "") != str(y.get("zh") or ""):
+                bad.append("第 %d 节标题变了：%s → %s" % (i, x.get("zh"), y.get("zh")))
+                break
+    lost = sorted(_citations(old) - _citations(new), key=lambda s: int(s))
+    if lost:
+        bad.append("丢了 %d 处旧出处（p.%s）" % (len(lost), "、p.".join(lost[:6])))
+    old_rows = (old.get("glossary") or {}).get("rows") or []
+    new_rows = (new.get("glossary") or {}).get("rows") or []
+    if len(new_rows) < len(old_rows):
+        bad.append("术语表 %d → %d 条" % (len(old_rows), len(new_rows)))
+    else:
+        lost_terms = {str(r[0]) for r in old_rows if r} - {str(r[0]) for r in new_rows if r}
+        if lost_terms:
+            bad.append("术语表丢了 %d 条（%s）" % (len(lost_terms), "、".join(sorted(lost_terms)[:4])))
+    old_q = len((old.get("quiz") or {}).get("items") or [])
+    new_q = len((new.get("quiz") or {}).get("items") or [])
+    if new_q < old_q:
+        bad.append("自测题 %d → %d 道" % (old_q, new_q))
+    return bad
+
+
+def _ask_expand(sysmsg: str, base: dict, fig_help: str, lang: str, course: str,
+                model: str, emit=print) -> tuple:
+    """在已有 LESSON 上扩写（不重读原件全文）；输出必须保住旧稿结构与出处。"""
+    payload = json.dumps(base, ensure_ascii=False, indent=1)
+    if lang == "en":
+        intro = ("Below is an existing handout LESSON. DEEPEN it; do not rewrite or reorganise it.\n"
+                 "Rules: keep the same number and order of sections and the same section titles; "
+                 "keep every existing body block and every 「课件 p.N」 citation; only add explanation, "
+                 "examples, transitions and depth. Output the complete LESSON JSON.")
+    else:
+        intro = ("下面是一份已经成稿的讲义 LESSON。请只做「加深」，不要重写、不要重排：\n"
+                 "· 保留 sections 的数量、顺序与每节 zh 标题；\n"
+                 "· 保留全部已有 body 块与每一处「课件 p.N」出处，可以在段落后追加；\n"
+                 "· 只补讲解、例题、过渡与易错点，不删旧内容、不改事实。\n"
+                 "输出完整的 LESSON JSON。")
+    user = intro + "\n\n" + payload + fig_help
+    out = client.chat([{"role": "system", "content": sysmsg}, {"role": "user", "content": user}],
+                      model=model, temperature=0.25, max_tokens=30000)
+    try:
+        data = _norm(_json_of(out["text"]))
+    except Exception as e1:  # noqa: BLE001
+        dump1 = _dump_raw(course, out.get("text") or "", "expand-1")
+        emit("[重试] 扩写这次不是合法 JSON（%s）；原文已存 %s，换更硬的提示重来。"
+             % (e1.__class__.__name__, dump1))
+        nudge = ("上一次输出不是合法 JSON。只输出一个 JSON 对象：不要示例、不要代码围栏、不要注释；"
+                 "字符串里不要出现未转义的换行。")
+        out = client.chat([{"role": "system", "content": sysmsg},
+                           {"role": "user", "content": user},
+                           {"role": "assistant", "content": (out.get("text") or "")[:2000]},
+                           {"role": "user", "content": nudge}],
+                          model=model, temperature=0.1, max_tokens=30000)
+        data = _norm(_json_of(out["text"]))
+    problems = _expansion_problems(base, data)
+    if problems:
+        emit("[重试] 扩写没保住旧稿：%s；再要一次（这次只补不删）。" % "；".join(problems))
+        dump2 = _dump_raw(course, json.dumps(data, ensure_ascii=False), "expand-reject")
+        nudge = ("上一版破坏了旧稿：%s。请重新输出完整 LESSON：节数、节标题、已有段落、已有"
+                 "「课件 p.N」出处、术语表与自测题都只能增加不能减少。上一版已存 %s，供核对。"
+                 % ("；".join(problems), dump2))
+        out = client.chat([{"role": "system", "content": sysmsg},
+                           {"role": "user", "content": user},
+                           {"role": "assistant", "content": json.dumps(data, ensure_ascii=False)[:2000]},
+                           {"role": "user", "content": nudge}],
+                          model=model, temperature=0.1, max_tokens=30000)
+        data = _norm(_json_of(out["text"]))
+        problems = _expansion_problems(base, data)
+        if problems:
+            raise ValueError("扩写连续两次没保住旧稿（%s）。旧文件没动；原文已落盘，可重试。"
+                             % "；".join(problems))
+    return data, out
+
+
 def draft(course: str, no: str, lang: str = "zh", emit=print, model: str | None = None,
-          save: bool = True) -> dict:
-    """导入的原件 → DeepSeek 写 LESSON → 落盘（中文 <no>.py / 英文 <no>.en.py）。"""
+          save: bool = True, detail: str | None = None, weights: dict | None = None) -> dict:
+    """导入的原件 → DeepSeek 写 LESSON → 落盘（中文 <no>.py / 英文 <no>.en.py）。
+
+    2026-12-06：加了「详细程度」。已有低档稿、这次要高档次时，不重读原件重写，
+    而是在旧 LESSON 上扩写（图也复用），保住旧节与旧出处；所以升级比重做省。
+    """
     lang = "en" if str(lang).lower().startswith("en") else "zh"
     model = model or client.load_config()["model"]
+    base = _load_lesson_data(course, no, lang)
+    base_level = None
+    if base and base.get("sections") and not base.get("stub"):
+        base_level = ((base.get("profile") or {}).get("level")) or "compact"
+    level = _profile.normalize(detail or base_level or _profile.DEFAULT)
+    if base_level and _profile.rank(base_level) > _profile.rank(level):
+        emit("[档位] 已有 %s 版，这次选的 %s 更低：保留现有稿，不降级重做"
+             % (_profile.summary_line(base_level), _profile.summary_line(level)))
+        level = base_level
+    upgrading = bool(base_level and _profile.is_upgrade(base_level, level))
+    targets = _profile.targets(level, weights)
+    prof = _profile.profile_meta(level, weights)
+
     pdf, orig = source_of(course, no)
     emit("[原件] %s" % orig)
     blocks, ntext, total = page_blocks(pdf)
     src = "\n\n".join(blocks)
     if not src.strip():
         raise RuntimeError("这份 PDF 没有文字层（像是扫描件）：%s" % os.path.basename(pdf))
-    chunks = _page_chunks(blocks, MAX_SRC)
-    emit("[源文本] %d 页有文字 / 共 %d 页 · %d 字符%s"
-         % (ntext, total, len(src),
-            "" if len(chunks) == 1
-            else "（超过单次上限 %d，分 %d 段分别生成再拼）" % (MAX_SRC, len(chunks))))
+    if not upgrading:
+        chunks = _page_chunks(blocks, MAX_SRC)
+        emit("[源文本] %d 页有文字 / 共 %d 页 · %d 字符%s"
+             % (ntext, total, len(src),
+                "" if len(chunks) == 1
+                else "（超过单次上限 %d，分 %d 段分别生成再拼）" % (MAX_SRC, len(chunks))))
+    else:
+        chunks = []
+        emit("[升级] 在%s的基础上扩写 → %s（保留旧节、旧出处；原件全文不再进模型）"
+             % (_profile.summary_line(base_level), _profile.summary_line(level)))
     fp, fs = fig_overrides(course, no)
-    figs = extract_figures(pdf, course, no, emit=emit, fig_pages=fp, fig_skip=fs)
-    fig_help = _fig_help(figs, lang)
+    figs = extract_figures(pdf, course, no, emit=emit, fig_pages=fp, fig_skip=fs,
+                           cap=int(targets.get("fig_cap") or MAX_FIGS))
+    fig_help = _fig_help(figs, lang, int(targets.get("figs_per_section") or 1))
     if not figs:
         emit("[图] 这一讲没有可用课件页图（原因见上面的 [图] 日志）；讲义里不会出现原件图")
-    sysmsg = _SYS_EN if lang == "en" else _SYS_ZH
+    sysmsg = (_SYS_EN if lang == "en" else _SYS_ZH) + _profile.prompt_block(level, lang, weights)
     # 图清单放在用户消息最后：模型最容易照最近读到的格式写（上面 _fig_help 有说明）。
-    emit("[生成] %s · %s" % (model, "全英（专有名称中文）" if lang == "en" else "全中（专业名称英文）"))
-    parts, out = [], None
-    for k, ch in enumerate(chunks, 1):
-        note = ""
-        if len(chunks) > 1:
-            note = (("This is part %d of %d of the slides. Write ONLY the sections covered by these "
-                     "pages (page numbers are marked 【课件 p.N】)." % (k, len(chunks))) if lang == "en"
-                    else ("这是课件的第 %d/%d 段，只写这一段覆盖的页（页号见【课件 p.N】）。"
-                          % (k, len(chunks))))
-        data_k, out = _ask_lesson(sysmsg, "\n\n".join(ch), fig_help, note,
-                                  course, model, lang, emit=emit)
-        parts.append(data_k)
-    data = _merge_parts(parts) if len(parts) > 1 else parts[0]
+    emit("[生成] %s · %s · %s" % (model, "全英（专有名称中文）" if lang == "en" else "全中（专业名称英文）",
+                                  _profile.summary_line(level)))
+    if upgrading:
+        data, out = _ask_expand(sysmsg, base, fig_help, lang, course, model, emit=emit)
+    else:
+        parts, out = [], None
+        for k, ch in enumerate(chunks, 1):
+            note = ""
+            if len(chunks) > 1:
+                note = (("This is part %d of %d of the slides. Write ONLY the sections covered by these "
+                         "pages (page numbers are marked 【课件 p.N】)." % (k, len(chunks))) if lang == "en"
+                        else ("这是课件的第 %d/%d 段，只写这一段覆盖的页（页号见【课件 p.N】）。"
+                              % (k, len(chunks))))
+            data_k, out = _ask_lesson(sysmsg, "\n\n".join(ch), fig_help, note,
+                                      course, model, lang, emit=emit)
+            parts.append(data_k)
+        data = _merge_parts(parts) if len(parts) > 1 else parts[0]
     # 2026-11-21（R115，用户「一点原件的图也看不到」）：模型编的图名不再「静默整块删掉」。
     #   这里只点数并说明；真正按清单修名 / 补图在渲染时做（_build_讲义.ensure_figures），
     #   于是旧数据重打一遍 PDF 也能把漏掉的原件图补上，不必再花钱重跑模型。
@@ -968,8 +1135,9 @@ def draft(course: str, no: str, lang: str = "zh", emit=print, model: str | None 
             out.get("usage", {}).get("completion_tokens", 0),
             (out.get("usage", {}).get("completion_tokens_details") or {}).get("reasoning_tokens", 0)))
     rows = data.get("glossary", {}).get("rows") or []
-    if len(rows) < GLOSSARY_MIN:
-        emit("[术语] 只有 %d 条，补到 %d 条" % (len(rows), GLOSSARY_MIN))
+    glossary_floor = max(GLOSSARY_MIN, int(targets.get("glossary_min") or 0))
+    if len(rows) < glossary_floor:
+        emit("[术语] 只有 %d 条，目标 %d 条，补一次" % (len(rows), glossary_floor))
         # 分块生成时 src 是整份课件（可能很长）：术语抽取只喂第一段，别再把词表那次调用顶爆
         extra = _glossary_rows("\n\n".join(chunks[0]) if len(chunks) > 1 else src, lang, model)
         if extra:
@@ -979,24 +1147,28 @@ def draft(course: str, no: str, lang: str = "zh", emit=print, model: str | None 
             data["glossary"].setdefault("en", "Glossary")
     # 导入的讲：原件名要留住（用户 2026-11-18「导入的项目不是原本的名字」）
     if "orig" not in data:
-        try:
-            old = _read_text(lesson_path(course, no, "zh"))
-            mo = re.search(r'"orig":\s*"([^"]*)"', old)
-            src = re.search(r'"源课件"\s*,\s*"([^"]+)"', old)
-            zh = re.search(r'"zh":\s*"([^"]*)"', old)
-            if mo:
-                data["orig"] = mo.group(1)
-            elif src:
-                data["orig"] = os.path.splitext(src.group(1).split("/")[-1])[0]
-            elif zh:
-                data["orig"] = zh.group(1)
-            else:
+        if base and base.get("orig"):
+            data["orig"] = base["orig"]
+        else:
+            try:
+                old = _read_text(lesson_path(course, no, "zh"))
+                mo = re.search(r'"orig":\s*"([^"]*)"', old)
+                srcn = re.search(r'"源课件"\s*,\s*"([^"]+)"', old)
+                zh = re.search(r'"zh":\s*"([^"]*)"', old)
+                if mo:
+                    data["orig"] = mo.group(1)
+                elif srcn:
+                    data["orig"] = os.path.splitext(srcn.group(1).split("/")[-1])[0]
+                elif zh:
+                    data["orig"] = zh.group(1)
+                else:
+                    data["orig"] = os.path.splitext(orig)[0]
+            except Exception:  # noqa: BLE001
                 data["orig"] = os.path.splitext(orig)[0]
-        except Exception:  # noqa: BLE001
-            data["orig"] = os.path.splitext(orig)[0]
     data["code"] = course
     data["no"] = no
     data["lang"] = lang
+    data["profile"] = prof
     # 课件总页数：渲染时用它算「自动补图不超过总页数 1/3」的上限（R115，见 _build_讲义.ensure_figures）
     if total:
         data["figs_total"] = total
@@ -1005,14 +1177,19 @@ def draft(course: str, no: str, lang: str = "zh", emit=print, model: str | None 
     data["zh"] = str(data.get("zh") or os.path.splitext(orig)[0])
     data.setdefault("en", "")
     data.setdefault("sub", "")
-    data["out"] = "%s_%s_讲义%s.pdf" % (no, title, "_EN" if lang == "en" else "")
-    data["meta"] = data.get("meta") or [
+    # 升级时沿用旧文件名：同一语言只留一份成品，阅读器的中英切换也认这个名字
+    if upgrading and base.get("out"):
+        data["out"] = base["out"]
+    else:
+        data["out"] = "%s_%s_讲义%s.pdf" % (no, title, "_EN" if lang == "en" else "")
+    data["meta"] = (base.get("meta") if upgrading and base.get("meta") else None) or [
         ["源课件", "%s/%s" % (ORIG_DIR, orig)],
         ["状态", "DeepSeek 生成 · 出处按课件页 · 待人工复核"],
     ]
     data.setdefault("tail", [])
     info = {"no": no, "lang": lang, "title": data["zh"], "sections": len(data["sections"]),
-            "source": orig, "seconds": out["seconds"], "usage": out.get("usage", {})}
+            "source": orig, "seconds": out["seconds"], "usage": out.get("usage", {}),
+            "detail": level, "upgraded_from": base_level if upgrading else ""}
     if save:
         path = _write_lesson(course, no, data, lang, emit=emit)
         info["file"] = path

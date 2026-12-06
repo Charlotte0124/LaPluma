@@ -21,15 +21,15 @@
 
 | 入口 | 命令 | 期望 |
 |:--|:--|:--|
-| CI 同款 21 项 | `python -X utf8 tools/run-ci.py` | 红 0 |
+| CI 同款 22 项 | `python -X utf8 tools/run-ci.py` | 红 0 |
 | 真窗口 W1–W23 | `python -X utf8 tools\check\check-window-real.py` | 全绿（手动，约 3 分钟） |
 | 窗口证据 | `python -X utf8 tools\check\check-window-fresh.py` | W1–W4 绿并落证据 |
 | 隐私 | `python -X utf8 tools\check\check-privacy.py` | 通过（没词表说「跳过」） |
 | Release 收敛 | `python -X utf8 tools\build\prune-releases.py` | ≤ 3 |
 | 文档版本 | `python -X utf8 tools/sync-readme.py` | 版本一致 |
 
-**自动（钩子 / CI，21 项）**：check-stub-guard.py · check-distribution.py · check-folder-core.py ·
-check-draft-json.py · check-draft-chunks.py · check-figure-pick.py · check-citation-jump.py ·
+**自动（钩子 / CI，22 项）**：check-stub-guard.py · check-distribution.py · check-folder-core.py ·
+check-draft-json.py · check-draft-chunks.py · check-dual-lang.py · check-figure-pick.py · check-citation-jump.py ·
 check-annotations.py · check-lecture-rules.py · check-inline-js.py · check-window-layer.py ·
 check-reading-tools.py · check-criteria-doc.py · check-rules-wired.py · check-repo-clean.py ·
 check-shot-coverage.py · check-shot-light.py · check-ui-conflicts.py · check-ui-preview.py ·

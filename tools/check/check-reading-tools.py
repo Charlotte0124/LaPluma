@@ -134,7 +134,7 @@ def check(root):
     add(3, "原件移动", (
         'data-fmove="' in idx and "function askMoveOriginal" in idx
         and "/api/move-originals" in mv and "await boot()" in mv
-        and "data-fmove" in block(idx, "html += origs.length", "html += '<div class=\"dr-files-grp\">原件")
+        and "data-fmove" in block(idx, "if(DR_LANG === 'orig')", "$('#drFiles').innerHTML = html")
         and "/api/move-originals" in srv
     ), "原件行「移动」→ /api/move-originals，搬完 boot() 重取")
 
