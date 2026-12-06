@@ -52,6 +52,7 @@ JOBS = [
     ("check-shot-light.py", "界面截图白天模式（全量）"),
     ("check-ui-conflicts.py", "同名 id / 重复接线 / 选择器冲突"),
     ("check-ui-preview.py", "界面改动先出图"),
+    ("check-ui-random.py", "随机界面冒烟：3 套搭配（无 playwright 时自述跳过）"),
     ("check-readme-fresh.py", "主页版本 / 下载按钮 / 图时效"),
     ("check-privacy.py", "真实课程名不进公开文件"),
 ]

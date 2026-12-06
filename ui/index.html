@@ -1683,7 +1683,7 @@ const DET_LABEL = {standard:'标准', detailed:'详细', compact:'旧版精简'}
 let DR_LANG = 'zh';
 let CHAT = { code:null, title:'', lessons:[], files:[], messages:[], updated:'', lens:new Set(), sel:new Set() };
 let DRAGGED = null;
-const RD = { doc:null, rel:'', name:'', code:null, page:1, zoom:1, notes:[], busy:false, sib:null };
+const RD = { doc:null, rel:'', name:'', code:null, page:1, zoom:1, notes:[], busy:false, sib:null, seq:0 };
 /* 2026-12-03：术语注释状态。hits 只装当前页的命中区间（按下标判点击，和「课件 p.N」同一套办法）。 */
 const ANN = { ok:false, loaded:false, items:[], pages:0, q:'', err:'', hits:[], cur:null, pinned:false,
               hoverT:0, hoverKey:'', hideT:0, suppressUntil:0, clickBlock:0 };
@@ -3264,6 +3264,7 @@ function switchReadLang(lang){
 }
 $('#langSw').querySelectorAll('[data-rlang]').forEach(b=>b.onclick = () => switchReadLang(b.dataset.rlang));
 async function openReader(rel, name, code, goPage){
+  const seq = ++RD.seq;
   RD.rel = rel; RD.name = name || rel.split('/').pop(); RD.code = code || RD.code || B.default || 'DEMO';
   RD.page = goPage || 1; RD.zoom = 1;
   RD.sib = null; paintLangSw();
@@ -3286,12 +3287,14 @@ async function openReader(rel, name, code, goPage){
   applySide();
   $('#readerBox').innerHTML = '<div class="pdfmsg">正在打开 ' + esc(RD.name) + ' …</div>';
   await loadNotes();
+  if(seq !== RD.seq) return;   // 快速切中英：旧的那次打开已经过时，别再往下画
   // 2026-11-23：换了一份讲义/换了一门课，侧栏会话若正开着，跟着换到这门课的会话
   if($('#sideChat') && !$('#sideChat').hidden && typeof loadSideChat === 'function') loadSideChat();
   try{
     const lib = await loadPdfjs();
     const task = lib.getDocument({ url: '/api/pdf?p=' + encodeURIComponent(rel) });
     RD.doc = await task.promise;
+    if(seq !== RD.seq) return;   // 旧任务晚到：不要覆盖新打开的那一份
     // 笔记引用高亮那一层必须跟着重建，否则 paintHL 找不到 #pdfhl（2026-11-23 实测踩到）
     $('#readerBox').innerHTML = '<div id="pdfwrap"><canvas id="pdfcanvas"></canvas><div id="pdfhl"></div><div id="pdftext"></div></div>';
     RD.page = Math.min(Math.max(1, RD.page), RD.doc.numPages);
