@@ -1,27 +1,26 @@
 {
   "schema": "lapluma-feed-v1",
   "product": "LaPluma",
-  "latest": "2.0.2",
-  "title": "v2.0.2 · 更新只覆盖程序目录、重启器能起：换过课程库位置的电脑也能",
+  "latest": "2.0.3",
+  "title": "v2.0.3 · 离线语言包下载失败时把原因说出来（pip 报错、日志位置",
   "released": "2026-12-13",
-  "summary": "更新只覆盖程序目录、重启器能起：换过课程库位置的电脑也能自动升级",
+  "summary": "离线语言包下载失败时把原因说出来（pip 报错、日志位置、换源重试）",
   "notes": [
-    "更新装错地方：_apply_folder_update 的根取 paths.DATA_ROOT",
-    "重启器起不来：tools/upgrade/apply_folder.py 的 relaunch() 用 DETACHED_PROCESS(0x8) 起 powershell，实测当场退出、连一行日志都",
-    "判据：check-update.py 新增两项（更新只覆盖程序目录 / 重启器用 CREATE_NO_WINDOW），把代码改回旧写法两项会红",
-    "规矩：AGENTS 红线 11 改成「只以别人的干净环境为基准」——发版前 make-zip.py 造包 → 解到临时目录 → 冒烟 3 次全绿才许推",
-    "实测：干净副本 1.9.25 → 2.0.2 覆盖 264 个文件、版本变 2.0.2、应用自动重开",
-    "注意：1.9.25 与 2.0.1 的更新器本身是坏的，靠「立即更新」升不上来，需要手动解压覆盖一次程序目录（用户数据不动）"
+    "失败不再无声：_download_worker 一直把原因写进 _dl[\"error\"]，但 renderTrPacks() 从不读它——点「下载语言包」失败后面板原样退回「缺推理依赖」，用户看不到任",
+    "pip 输出落日志：ensure_deps() 的 stdout/stderr 以前被 capture_output 吞掉",
+    "两个源回落：原来只写清华镜像一个源，镜像抽风就彻底失败",
+    "判据：新增 check-translate-packs.py 7 项（含造坏自检）——状态字段有 download.error、两源都失败时错误带 pip 返回码与日志、首源失败会换源、线程失败回传、",
+    "界面：预览稿 docs/预览/样张/原型-27-语言包下载失败.{html,png}（改动前 → 改动后）"
   ],
   "image": "",
-  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v2.0.2",
+  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v2.0.3",
   "assets": {
     "app": {
-      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.2/LaPluma-2.0.2.zip",
-      "size": 22047018,
-      "sha256": "2632eb57847ca2daf14dff7c011a8e6e855da50ff635b12e608df02628d5e7fb",
-      "name": "LaPluma-2.0.2.zip"
+      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.3/LaPluma-2.0.3.zip",
+      "size": 22082098,
+      "sha256": "5c206dd2367d1a2c3fc2c040ebefb66a7fc517a0e7e98efbfa7c011d56275d8e",
+      "name": "LaPluma-2.0.3.zip"
     }
   },
-  "_generated": "2026-12-13 19:53:27"
+  "_generated": "2026-12-13 20:03:07"
 }
