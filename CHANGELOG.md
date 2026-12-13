@@ -2,6 +2,16 @@
 
 > 每条一个版本；`## vX.Y.Z · YYYY-MM-DD` 是硬格式，`tools/sync-readme.py` 靠它生成主页的「最近更新」表。
 
+## v2.0.2 · 2026-12-13
+
+<!-- 摘要：更新只覆盖程序目录、重启器能起：换过课程库位置的电脑也能自动升级 -->
+
+- **更新装错地方**：`_apply_folder_update` 的根取 `paths.DATA_ROOT`。用户把课程库放到别的盘（新装默认会挑 `<那块盘>\羽毛笔库`）时，那里是「库」不是「程序」，新版被往库里拷 → `目标目录不像羽毛笔程序（缺 ui/server.py）`；而旧进程已经被关掉，重启脚本又只在程序目录里 → 软件关了就不回来。改取 `paths.PROGRAM_DIR`。
+- **重启器起不来**：`tools/upgrade/apply_folder.py` 的 `relaunch()` 用 `DETACHED_PROCESS(0x8)` 起 powershell，实测当场退出、连一行日志都没有（flags=0 能跑、0x8 与 0x8+Hidden 都不跑）。改 `CREATE_NO_WINDOW(0x08000000)` + stdin/stdout/stderr 接 DEVNULL。
+- **判据**：`check-update.py` 新增两项（更新只覆盖程序目录 / 重启器用 CREATE_NO_WINDOW），把代码改回旧写法两项会红；新增 `check-fresh-folder.py` 干净环境冒烟（发布包解到临时目录 + 空 `PLUMA_HOME` + 临时库，`--runs 3`）。
+- **规矩**：AGENTS 红线 11 改成「只以别人的干净环境为基准」——发版前 `make-zip.py` 造包 → 解到临时目录 → 冒烟 3 次全绿才许推。
+- **实测**：干净副本 1.9.25 → 2.0.2 覆盖 264 个文件、版本变 2.0.2、应用自动重开；`check-fresh-folder --runs 3` 18/18 绿；`check-update` 16/16 绿；全套 CI 28/28 绿。
+- **注意**：1.9.25 与 2.0.1 的更新器本身是坏的，靠「立即更新」升不上来，需要手动解压覆盖一次程序目录（用户数据不动）。
 ## v2.0.1 · 2026-12-06
 
 <!-- 摘要：更新失败修复：清单与包对不上时不再卡住 -->

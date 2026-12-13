@@ -1,26 +1,27 @@
 {
   "schema": "lapluma-feed-v1",
   "product": "LaPluma",
-  "latest": "2.0.1",
-  "title": "v2.0.1 · 更新失败修复：清单与包对不上时不再卡住",
-  "released": "2026-12-06",
-  "summary": "更新失败修复：清单与包对不上时不再卡住",
+  "latest": "2.0.2",
+  "title": "v2.0.2 · 更新只覆盖程序目录、重启器能起：换过课程库位置的电脑也能",
+  "released": "2026-12-13",
+  "summary": "更新只覆盖程序目录、重启器能起：换过课程库位置的电脑也能自动升级",
   "notes": [
-    "更新失败修复：另一台 1.9.25 点「立即更新」报「大小不对：收到 20482143，清单写 20473529」",
-    "取源规则：同版本按清单 _generated 取新的，再优先带 sha256 的",
-    "下载强制刷新：点「立即更新」时强制重取清单",
-    "判据：check-update.py 新增「同版本多源取 _generated 新的清单」一项（14 项全绿）",
-    "界面无变化：本版只改更新链路与判据，界面沿用 v2.0.0"
+    "更新装错地方：_apply_folder_update 的根取 paths.DATA_ROOT",
+    "重启器起不来：tools/upgrade/apply_folder.py 的 relaunch() 用 DETACHED_PROCESS(0x8) 起 powershell，实测当场退出、连一行日志都",
+    "判据：check-update.py 新增两项（更新只覆盖程序目录 / 重启器用 CREATE_NO_WINDOW），把代码改回旧写法两项会红",
+    "规矩：AGENTS 红线 11 改成「只以别人的干净环境为基准」——发版前 make-zip.py 造包 → 解到临时目录 → 冒烟 3 次全绿才许推",
+    "实测：干净副本 1.9.25 → 2.0.2 覆盖 264 个文件、版本变 2.0.2、应用自动重开",
+    "注意：1.9.25 与 2.0.1 的更新器本身是坏的，靠「立即更新」升不上来，需要手动解压覆盖一次程序目录（用户数据不动）"
   ],
-  "image": "https://raw.githubusercontent.com/Charlotte0124/LaPluma/v2.0.1/docs/版本速览/v2.0.1-更新修复.png",
-  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v2.0.1",
+  "image": "",
+  "page": "https://github.com/Charlotte0124/LaPluma/releases/tag/v2.0.2",
   "assets": {
     "app": {
-      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.1/LaPluma-2.0.1.zip",
-      "size": 20824820,
-      "sha256": "2ce83776c03e25dc22a4b9b940b3cd9337849b56a04d3855f5f731c84c0b237d",
-      "name": "LaPluma-2.0.1.zip"
+      "url": "https://github.com/Charlotte0124/LaPluma/releases/download/v2.0.2/LaPluma-2.0.2.zip",
+      "size": 22047018,
+      "sha256": "2632eb57847ca2daf14dff7c011a8e6e855da50ff635b12e608df02628d5e7fb",
+      "name": "LaPluma-2.0.2.zip"
     }
   },
-  "_generated": "2026-12-06 21:31:38"
+  "_generated": "2026-12-13 19:53:27"
 }
