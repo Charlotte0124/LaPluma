@@ -60,6 +60,7 @@ JOBS = [
     ("check-ui-random.py", "随机界面冒烟：3 套搭配（无 playwright 时自述跳过）"),
     ("check-readme-fresh.py", "主页版本 / 下载按钮 / 图时效"),
     ("check-privacy.py", "真实课程名不进公开文件"),
+    ("check-translate-packs.py", "离线语言包：下载失败必须回显原因（E08）"),
 ]
 
 

@@ -736,6 +736,8 @@ html,body{background:var(--bg)}
 .mgr .krow b{margin-left:auto;color:var(--ink);font-family:Consolas,monospace;font-size:11px;font-weight:500}
 .mgr .acts2{display:flex;gap:6px;margin-top:8px}
 .mgr .acts2 .btn{padding:4px 10px;font-size:11px}
+.mgr .kerr{font-size:11px;color:var(--red);line-height:1.45;word-break:break-word;background:color-mix(in oklab, var(--red) 7%, transparent);border:1px solid color-mix(in oklab, var(--red) 25%, transparent);border-radius:7px;padding:6px 8px;margin-top:6px}
+.mgr .kerr[hidden]{display:none}
 .mgr .bar{height:6px;border-radius:999px;background:var(--line2);overflow:hidden;margin:7px 0 1px}
 .mgr .bar[hidden]{display:none}
 .mgr .bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:999px;transition:width .25s}
@@ -1463,6 +1465,8 @@ body.win #appScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden
                 <option value="offline">仅离线语言包（免费，术语差一些）</option>
               </select>
               <div class="krow"><span>离线包</span><b id="trPackState">读取中…</b></div>
+              <!-- 2026-12-13：下载失败原来只退回「缺推理依赖」，原因（pip 输出）全被吞掉。这里照实说。 -->
+              <div class="kerr" id="trPackErr" hidden></div>
               <div class="bar" id="trDlBar" hidden><i></i></div>
               <div class="acts2" id="trPackActs"></div>
             </div>
@@ -5437,8 +5441,17 @@ function renderTrPacks(st){
   if(state){
     if(busy) state.textContent = dl.phase === 'deps' ? '安装推理依赖…' : ('下载中 ' + fmtMB(dl.done) + ' / ' + fmtMB(dl.total));
     else if(installed) state.textContent = '已装 ' + fmtMB(st.bytes);
+    else if(dl.error) state.textContent = '下载失败';
     else if(st.deps_error) state.textContent = '缺推理依赖';
     else state.textContent = '未安装 ' + fmtMB(st.total_bytes);
+  }
+  // 2026-12-13：失败原因必须露出来（原来 dl.error 写了不读，面板原样退回上一条）。
+  const errBox = $('#trPackErr');
+  if(errBox){
+    const msg = (!busy && dl.error) ? String(dl.error) : '';
+    errBox.hidden = !msg;
+    errBox.textContent = msg ? ('下载失败：' + (msg.length > 220 ? msg.slice(0, 220) + '…' : msg)) : '';
+    errBox.title = msg;
   }
   if(bar){
     if(busy && dl.phase !== 'deps' && dl.total){ bar.hidden = false; bar.querySelector('i').style.width = Math.round(dl.done / dl.total * 100) + '%'; }
@@ -5450,6 +5463,7 @@ function renderTrPacks(st){
       b.textContent = t; b.onclick = fn; acts.appendChild(b); };
     if(busy) mk('下载在后台继续', 'ghost', () => { toast('可以关掉这一页，装完会自动停'); });
     else if(installed){ mk('检查更新', 'ghost', downloadTrPacks); mk('删除', 'ghost', deleteTrPacks); }
+    else if(dl.error){ mk('重试', '', downloadTrPacks); mk('删除重装', 'ghost', deleteTrPacks); }
     else mk('下载语言包', '', downloadTrPacks);
   }
 }

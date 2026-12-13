@@ -40,7 +40,7 @@ check-draft-json.py · check-draft-chunks.py · check-dual-lang.py · check-figu
 check-annotations.py · check-lecture-rules.py · check-inline-js.py · check-window-layer.py ·
 check-reading-tools.py · check-criteria-doc.py · check-rules-wired.py · check-repo-clean.py ·
 check-shot-coverage.py · check-shot-light.py · check-ui-conflicts.py · check-ui-preview.py ·
-check-ui-random.py（随机 3 套；推送前 `--strict`）· check-readme-fresh.py · check-privacy.py
+check-ui-random.py（随机 3 套；推送前 `--strict`）· check-readme-fresh.py · check-privacy.py · check-translate-packs.py
 
 **手动**：check-annotation-ui.py（注释卡真窗口）· check-cite-verify.py（生成时顺带，只报告）· check-error-guard.py · check-fresh-install.py ·
 check-paths.py · check-figref.py · check-pdf-brand.py · check-startup-guard.py ·

@@ -180,8 +180,34 @@ def _download_worker(langs: list[str]) -> None:
             _dl.update({"active": False, "error": "%s: %s" % (type(e).__name__, e)})
 
 
+DEPS_LOG = os.path.join(USER_DIR, "logs", "offline-deps.log")
+
+
+def _deps_log(text: str) -> None:
+    """pip 的原始输出必须留一份：原来被 capture_output 吞掉，失败时界面上只剩一句「缺推理依赖」。"""
+    try:
+        os.makedirs(os.path.dirname(DEPS_LOG), exist_ok=True)
+        with open(DEPS_LOG, "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _deps_hint() -> str:
+    import sys
+    bits = ["Python %s" % sys.version.split()[0]]
+    if sys.maxsize <= 2 ** 32:
+        bits.append("32 位解释器（PyPI 的 ctranslate2 只有 win_amd64 / win_arm64，32 位装不上）")
+    return "；".join(bits)
+
+
 def ensure_deps() -> tuple[bool, str]:
-    """首次下载时把 ctranslate2 / sentencepiece 装上（只装这两个，不碰 argostranslate）。"""
+    """首次下载时把 ctranslate2 / sentencepiece 装上（只装这两个，不碰 argostranslate）。
+
+    2026-12-13：① 两个源依次试（清华镜像 → 官方 PyPI），只写一个源时镜像抽风就彻底失败；
+               ② pip 的 stdout/stderr 落 %USERPROFILE%\.pluma\logs\offline-deps.log；
+               ③ 回流给界面的错误带上 pip 返回码、最后几行与日志路径——界面照实显示。
+    """
     ok, why = deps_ok()
     if ok:
         return True, ""
@@ -189,17 +215,27 @@ def ensure_deps() -> tuple[bool, str]:
     import sys
     with _lock:
         _dl["phase"] = "deps"
-    cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--quiet",
-           "-i", "https://pypi.tuna.tsinghua.edu.cn/simple", "ctranslate2", "sentencepiece"]
-    try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-    except Exception as e:  # noqa: BLE001
-        return False, "装依赖失败：%s: %s" % (type(e).__name__, e)
-    ok, why = deps_ok()
-    if not ok:
-        tail = ((p.stderr or p.stdout or "").strip().splitlines() or [""])[-1]
-        return False, "装依赖失败（pip 返回 %s）：%s" % (p.returncode, tail or why)
-    return True, ""
+    _deps_log("---- 开始装推理依赖（%s）----" % _deps_hint())
+    last = ""
+    for index in ("https://pypi.tuna.tsinghua.edu.cn/simple", "https://pypi.org/simple"):
+        cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--quiet",
+               "-i", index, "ctranslate2", "sentencepiece"]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        except Exception as e:  # noqa: BLE001
+            last = "装依赖失败：%s: %s" % (type(e).__name__, e)
+            _deps_log("index=%s 起不来：%r" % (index, e))
+            continue
+        _deps_log("index=%s rc=%s\n[stdout]\n%s\n[stderr]\n%s"
+                  % (index, p.returncode, (p.stdout or "")[-3000:], (p.stderr or "")[-3000:]))
+        ok, why = deps_ok()
+        if ok:
+            return True, ""
+        lines = [x.strip() for x in (p.stderr or p.stdout or "").strip().splitlines() if x.strip()]
+        tail = " / ".join(lines[-3:]) or why
+        last = ("装依赖失败（pip 返回 %s）：%s｜%s｜日志：%s"
+                % (p.returncode, tail, _deps_hint(), DEPS_LOG))
+    return False, last or ("装依赖失败：%s" % why)
 
 
 def start_download(langs: list[str] | None = None) -> dict:
