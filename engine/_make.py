@@ -25,6 +25,7 @@ import paths  # noqa: E402  路径双根，见仓根 paths.py
 
 # 只读资源（tools\\print 下的检查器与打印器）走 RES_ROOT；课程数据与生成物走 DATA_ROOT
 sys.path.insert(0, paths.res('tools', 'print'))
+sys.path.insert(0, paths.res('tools', 'check'))
 sys.path.insert(0, paths.res('engine'))
 ROOT = paths.DATA_ROOT
 # 2026-11-17：课程代码不再写死；2026-11-27 起认目录（paths.detect_course）
@@ -49,6 +50,81 @@ def _call(modname: str, argv: list) -> tuple[int, str]:
     finally:
         sys.stdout, sys.stderr = out, err
     return int(rc or 0), buf.getvalue()
+
+
+def keep_materials(course: str, no: str, lesson: dict, src: str, pdf: str,
+                   out_dir: str, lang: str, emit=print) -> str:
+    """生成材料保留（2026-12-10，用户「以后是选择保留」）。
+
+    每次出完成品，把这一讲的「原料 + 中间物 + 成品 + 图清单」拷进
+    <数据根>/<课>/_材料/<讲号>/<时间戳>/，并写 manifest.json。
+    默认开；设 PLUMA_KEEP_MATERIALS=0 可关（只跳这一步，不影响成品）。
+    """
+    import json
+    import shutil
+    from datetime import datetime
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    base = os.path.join(out_dir, '_材料', no, stamp)
+    os.makedirs(base, exist_ok=True)
+    files = []
+
+    def cp(path, name):
+        if path and os.path.isfile(path):
+            dst = os.path.join(base, name)
+            shutil.copy2(path, dst)
+            files.append(name)
+
+    py = paths.data_or_res(course, '_lessons', no + ('.en.py' if lang == 'en' else '.py'))
+    cp(py, os.path.basename(py))
+    cp(src, '讲义源.html')
+    cp(pdf, os.path.basename(pdf))
+    cp(os.path.join(os.path.dirname(src), 'assets', 'gen', no, '_figs.json'), '图清单.json')
+    cp(os.path.join(os.path.dirname(src), 'assets', 'gen', no, '_ocr.json'), 'OCR.json')
+    # 每次生成都留 6 页预览图（用户 2026-12-10：「每次改动都要给预览图」）
+    try:
+        import pymupdf
+        pv = os.path.join(base, '预览')
+        os.makedirs(pv, exist_ok=True)
+        doc = pymupdf.open(pdf)
+        for i in range(min(6, doc.page_count)):
+            name = 'p%02d.png' % (i + 1)
+            doc[i].get_pixmap(dpi=110).save(os.path.join(pv, name))
+            files.append('预览/' + name)
+        doc.close()
+    except Exception as e:  # noqa: BLE001
+        emit('[材料] 预览图没出（%r）' % (e,))
+    manifest = {
+        'course': course, 'lesson': no, 'lang': lang, 'created_at': stamp,
+        'profile': lesson.get('profile'), 'files': files,
+        'pdf_bytes': os.path.getsize(pdf) if os.path.isfile(pdf) else 0,
+        'html_bytes': os.path.getsize(src) if os.path.isfile(src) else 0,
+    }
+    with open(os.path.join(base, 'manifest.json'), 'w', encoding='utf-8') as fh:
+        json.dump(manifest, fh, ensure_ascii=False, indent=1)
+    emit('[材料] 已保留 %d 个文件：%s' % (len(files) + 1, os.path.relpath(base, out_dir)))
+    return base
+
+
+def quality_gate(pdf: str, emit=print) -> bool:
+    """S1 质量门（2026-12-10）：出 PDF 后量 F1–F7，红就不算完成。
+
+    防止「只生成、没人看成品」：图是不是在正文旁、有没有纯图页、最低填充、
+    行宽、图面积、对比度。判据实现见 tools/check/measure_reading.py。
+    """
+    try:
+        import measure_reading as mr
+    except Exception as e:  # noqa: BLE001
+        emit('[质量门] 读不到 measure_reading（%r）→ 没查，不算通过' % (e,))
+        return False
+    pages = mr.measure(pdf)
+    g = mr.grade(pages, len(pages))
+    red = [k for k, v in g.items() if not v['ok']]
+    emit('[质量门] ' + ' · '.join('%s %s %s' % ('绿' if v['ok'] else '红', k, v['value'])
+                                  for k, v in g.items()))
+    if red:
+        emit('[停] 阅读质量门未过：%s（改版式或内容，不许缩字号硬塞）' % '、'.join(red))
+        return False
+    return True
 
 
 def make(nos: list, course: str | None = None, emit=print, lang: str | None = None) -> int:
@@ -124,6 +200,14 @@ def make(nos: list, course: str | None = None, emit=print, lang: str | None = No
         head = [l for l in out.strip().splitlines()
                 if lesson['out'] in l or l.strip().startswith(('OK', 'WARN', 'FAIL', '✗', '!'))]
         emit('\n'.join(head))
+        # 2026-12-10：成品必须过「阅读质量门」；红即非 0（以前版式门只报不改退出码）
+        if not quality_gate(pdf, emit=emit):
+            return 1
+        if os.environ.get('PLUMA_KEEP_MATERIALS', '1') != '0':
+            try:
+                keep_materials(COURSE, no, lesson, src, pdf, out_dir, llang, emit=emit)
+            except Exception as e:  # noqa: BLE001
+                emit('[材料] 保留失败（不影响成品）：%r' % (e,))
         # 版式门这里只报不改退出码（与改前一致）：红项会打印出来，人看到红自己改；
         # 是否改成「红即非 0」属于口径变更，得单独定，不夹在这次打包改造里。
     return 0

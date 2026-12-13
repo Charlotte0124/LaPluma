@@ -2,7 +2,7 @@
 
 用法
     python tools\\print\\html2pdf.py "<源.html>" -o "<出.pdf>" --theme dark
-    python tools\\print\\html2pdf.py "<源.html>" -o "<出.pdf>" --toc --footer "L01-02 · 强化学习基础与贝尔曼方程"
+    python tools\\print\\html2pdf.py "<源.html>" -o "<出.pdf>" --toc --footer "L01-02 · 示例课：状态与贝尔曼方程"
 
 --toc 怎么工作
     源里每个目录项写成 <span class="pg" data-head="标题">·</span>。
@@ -10,7 +10,7 @@
     标题改了、加节了，页码自动跟着变，不用手抄。
 
 --footer
-    第一行左侧的讲次标签（如「L01-02 · 强化学习基础与贝尔曼方程」），右侧自动跟 N / M。
+    第一行左侧的讲次标签（如「L01-02 · 示例课：状态与贝尔曼方程」），右侧自动跟 N / M。
 
 页脚三要素（2026-11-17 用户定，成品 PDF 一律带、不可关）
     第二行固定印「软件名 · 项目地址（可点）」与「本内容由 AI 生成，仅供参考…」，
@@ -316,7 +316,7 @@ def main(argv: list | None = None) -> int:
     ap.add_argument("--theme", default="as-is", choices=("dark", "light", "as-is"),
                     help="改 <html data-theme>；as-is 用源里的设置")
     ap.add_argument("--toc", action="store_true", help="自动回填目录页码（多打一遍草稿）")
-    ap.add_argument("--footer", default="", help="页脚左侧标签，如「L01-02 · 强化学习基础与贝尔曼方程」")
+    ap.add_argument("--footer", default="", help="页脚左侧标签，如「L01-02 · 示例课：状态与贝尔曼方程」")
     ap.add_argument("--bg", default="", help="补铺页面底色（如 #0E0E0C），用于深色满页效果")
     ap.add_argument("--no-post", action="store_true",
                     help="不写页脚（仅调试；成品 PDF 一律带品牌页脚）")

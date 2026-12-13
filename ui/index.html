@@ -6155,6 +6155,37 @@ function wizard(step){
 }
 
 /* ---------- 设置 ---------- */
+function fmtBytes(n){
+  n = +n || 0;
+  if (n >= (1<<30)) return (n/(1<<30)).toFixed(2) + ' GB';
+  if (n >= (1<<20)) return (n/(1<<20)).toFixed(1) + ' MB';
+  if (n >= 1024) return Math.round(n/1024) + ' KB';
+  return n + ' B';
+}
+
+function openMaterialsClear(){
+  fetch('/api/materials').then(r=>r.json()).then(m=>{
+    if(!m || !m.ok){ toast('读取失败'); return; }
+    if(!m.packs){ toast('没有生成材料'); return; }
+    $('#dlg').innerHTML = '<div class="eb">Storage</div><h4>清理生成材料？</h4>'
+      + '<p>将删除 <b>' + m.packs + '</b> 份材料，共 <b>' + fmtBytes(m.bytes) + '</b>。</p>'
+      + '<p class="pickfine">成品讲义 PDF 不受影响；删掉的材料不能恢复。</p>'
+      + '<div class="lbl">保留最近</div>'
+      + '<select id="mKeep"><option value="0">全部清理</option><option value="7">最近 7 天</option>'
+      + '<option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option></select>'
+      + '<div class="acts"><button class="btn ghost" id="mCancel">取消</button>'
+      + '<button class="btn" id="mGo">清理</button></div>';
+    $('#mCancel').onclick = () => { closeVeil(); openSettings(); };
+    $('#mGo').onclick = async () => {
+      const keep = $('#mKeep').value;
+      const j = await (await fetch('/api/materials/clear', {method:'POST',
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({keep_days:+keep})})).json();
+      closeVeil();
+      if(j && j.ok){ toast('已清理 ' + j.removed + ' 份，释放 ' + fmtBytes(j.freed)); openSettings(); }
+      else toast('清理失败');
+    };
+  }).catch(()=>toast('读取失败'));
+}
 function openSettings(){
   $('#dlg').innerHTML = `
     <div class="eb">Settings</div><h4>设置</h4>
@@ -6173,6 +6204,12 @@ function openSettings(){
       <button class="pickbtn" id="sLibPick">📁 换一个文件夹…</button>
       <button class="pickbtn" id="sLibMove" style="display:none">挪到别的盘…</button>
       <button class="pickbtn" id="sLibReset" style="display:none">恢复默认（程序目录）</button>
+    </div>
+    <div class="lbl">生成材料</div>
+    <p class="pickfine" id="sMatLine">读取中…</p>
+    <p class="pickfine">含讲数据、源 HTML、PDF、图清单、OCR、预览图；清理不动成品讲义。</p>
+    <div class="dirline" style="border:0;background:none;padding:0">
+      <button class="pickbtn" id="sMatClear">清理…</button>
     </div>
     <div class="kv"><span>账户余额</span><b id="sBal">读取中…</b></div>
     <div class="kv"><span>累计消耗（估）</span><b id="sCost">—</b></div>
@@ -6215,6 +6252,16 @@ function openSettings(){
     }
   })();
   $('#sTut').onclick = () => { closeVeil(); showTut(); };
+  $('#sMatClear').onclick = openMaterialsClear;
+  (async()=>{
+    try{
+      const m = await (await fetch('/api/materials')).json();
+      $('#sMatLine').textContent = m.ok
+        ? (m.lessons + ' 讲 · ' + m.packs + ' 份 · ' + fmtBytes(m.bytes)
+           + (m.oldest ? ' · 最早 ' + new Date(m.oldest*1000).toLocaleDateString() : ''))
+        : '读取失败';
+    }catch(_){ $('#sMatLine').textContent = '读取失败'; }
+  })();
   bindDirLine('#sDir', '#sPick', '#sFine');
   $('#sSave').onclick = async () => {
     const payload = { model:$('#sModel').value, save_dir:$('#sDir').value.trim(), wizard_done:true };

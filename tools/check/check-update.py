@@ -565,6 +565,32 @@ def run_checks(raise_on_fail: bool = False) -> int:
             except Exception:  # noqa: BLE001
                 pass
 
+        # --- 10 更新只覆盖「程序目录」；重启器真能起（E09，2026-12-13）---
+        #   ① 根原来取 paths.DATA_ROOT：用户把课程库放到别的盘（如 D:\羽毛笔库）时，
+        #     它是「库」不是「程序」，新版被往库里拷 → 报「目标目录不像羽毛笔程序」；
+        #     而旧进程已经退出、重启脚本又不在库里 → 用户看到「正在重启」然后软件没了、版本不变。
+        #   ② 重启器原来用 DETACHED_PROCESS(0x8) 起 powershell：实测它当场退出、apply.log 里
+        #     连「找不到启动脚本」都没有 → 换 CREATE_NO_WINDOW(0x08000000) + 三个句柄接 DEVNULL。
+        seg = srv_src.split("def _apply_folder_update", 1)[-1][:2500]
+        ok10_root = ("paths.PROGRAM_DIR" in seg and "or paths.DATA_ROOT" not in seg)
+        aroot_src = open(os.path.join(ROOT, "tools", "upgrade", "apply_folder.py"),
+                         encoding="utf-8").read()
+        #   只认**代码行**，不认注释：第一版写成「全文含 0x08000000」→ 注释里提到它也算绿，
+        #   把实现改回 0x8 仍然是绿的（假绿，2026-12-13 当场抓到）。现在限定在 relaunch() 函数段、
+        #   且必须出现真正的 creationflags= / DEVNULL 参数行。
+        rel_seg = aroot_src.split("def relaunch", 1)[-1][:1600]
+        ok10_relaunch = ("creationflags=0x08000000" in rel_seg
+                         and "creationflags=0x00000008" not in rel_seg
+                         and "stdout=subprocess.DEVNULL" in rel_seg)
+        note(ok10_root, "更新只覆盖程序目录（换库位置不影响更新）",
+             "根=%s" % ("PROGRAM_DIR" if ok10_root else "不是 PROGRAM_DIR / 仍含 DATA_ROOT"))
+        note(ok10_relaunch, "重启器用 CREATE_NO_WINDOW 起 powershell（不是 DETACHED_PROCESS）",
+             "creationflags=0x08000000:%s DEVNULL:%s"
+             % ("creationflags=0x08000000" in rel_seg,
+                "stdout=subprocess.DEVNULL" in rel_seg))
+        red += 0 if ok10_root else 1
+        red += 0 if ok10_relaunch else 1
+
     finally:
         for p in (app, need.get("app")):
             try:

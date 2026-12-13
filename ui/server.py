@@ -1561,6 +1561,72 @@ _LAN_SRV = None
 _LAN_LOCK = threading.Lock()
 _STORE_LOCK = threading.RLock()   # 笔记/会话/收藏/配置/翻译历史的读改写必须串行
 # 局域网端（平板）不允许触发的本机管理动作；阅读、笔记、收藏、会话不在此列。
+
+def _materials_packs():
+    """遍历 <数据根>/<课>/_材料/<讲>/<时间戳>/，只认这三层。"""
+    root = paths.DATA_ROOT
+    try:
+        courses = sorted(os.listdir(root))
+    except OSError:
+        return
+    for course in courses:
+        mdir = os.path.join(root, course, '_材料')
+        if not os.path.isdir(mdir):
+            continue
+        for no in sorted(os.listdir(mdir)):
+            ndir = os.path.join(mdir, no)
+            if not os.path.isdir(ndir):
+                continue
+            for pack in sorted(os.listdir(ndir)):
+                pdir = os.path.join(ndir, pack)
+                if os.path.isdir(pdir):
+                    yield course, no, pdir
+
+
+def _pack_size(pdir):
+    total, newest = 0, 0.0
+    for base, _dirs, files in os.walk(pdir):
+        for f in files:
+            try:
+                st = os.stat(os.path.join(base, f))
+                total += st.st_size
+                newest = max(newest, st.st_mtime)
+            except OSError:
+                pass
+    return total, newest
+
+
+def materials_stats():
+    """设置页「生成材料」那行：多少讲、多少 MB、最早一份多久前。"""
+    total, packs, lessons, oldest = 0, 0, set(), None
+    for course, no, pdir in _materials_packs():
+        b, n = _pack_size(pdir)
+        total += b
+        packs += 1
+        lessons.add((course, no))
+        oldest = n if oldest is None else min(oldest, n)
+    return {'ok': True, 'bytes': total, 'packs': packs,
+            'lessons': len(lessons), 'oldest': oldest}
+
+
+def clear_materials(keep_days=0):
+    """只删 _材料 下的整包目录；成品 PDF 与源 HTML 不在这个目录里，动不到。"""
+    cutoff = time.time() - max(0.0, float(keep_days or 0)) * 86400
+    freed, removed = 0, 0
+    for course, _no, pdir in list(_materials_packs()):
+        b, n = _pack_size(pdir)
+        if n >= cutoff:
+            continue
+        real = os.path.realpath(pdir)
+        base = os.path.realpath(os.path.join(paths.DATA_ROOT, course, '_材料'))
+        if not (real == base or real.startswith(base + os.sep)):
+            continue
+        shutil.rmtree(real, ignore_errors=True)
+        freed += b
+        removed += 1
+    return {'ok': True, 'freed': freed, 'removed': removed}
+
+
 REMOTE_BLOCKED = frozenset({
     "/api/delete", "/api/generate", "/api/import", "/api/course/new",
     "/api/move-originals", "/api/library", "/api/pick-dir", "/api/reveal",
@@ -1906,6 +1972,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._static(os.path.join(PDFJS_DIR, fn))
             if u.path == "/api/host":
                 return self._json(dict(ok=True, **host_state()))
+            if u.path == "/api/materials":
+                return self._json(materials_stats())
             if u.path == "/api/progress":
                 d = dict(GEN_PROG)
                 d["elapsed"] = round(time.time() - d.pop("t0", time.time()), 1) if d.get("on") else 0
@@ -2119,6 +2187,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.client_address[0] not in ("127.0.0.1", "::1") and u.path in REMOTE_BLOCKED:
                 return self._json({"ok": False,
                                    "error": "这是本机操作：平板端只能阅读、记笔记、收藏；删除/生成/导入/改课程库请到电脑上做"}, 403)
+            if u.path == "/api/materials/clear":
+                # 2026-12-10：只有本机能清；清理前界面已列过清单，这里再按 _材料 边界收一次
+                return self._json(clear_materials(body.get("keep_days") or 0))
             if u.path == "/api/notes":
                 with _STORE_LOCK:
                     code = str(body.get("code") or DEFAULT_COURSE)
@@ -3533,7 +3604,10 @@ def _apply_folder_update(zip_path: str, ver: str) -> dict:
     所以起一个独立进程（先复制到 %USERPROFILE%/.pluma/update，避免自己覆盖自己），
     它等本 PID 消失后再动文件。用户数据（课程 / out / _logs / _trash）不在发布包里，天然不动。
     """
-    root = os.environ.get("PLUMA_APPLY_ROOT") or paths.DATA_ROOT
+    # 2026-12-13：这里原来取 paths.DATA_ROOT —— 用户把课程库放到别的盘（如 D:\羽毛笔库）时，
+    #   DATA_ROOT 指的是**库**不是**程序**，更新器于是把新版往库里拷，必然报「目标目录不像羽毛笔程序」，
+    #   旧进程已退出、重启脚本又找不到 → 用户看到「正在重启」然后软件没了、版本不变。程序目录用 PROGRAM_DIR。
+    root = os.environ.get("PLUMA_APPLY_ROOT") or paths.PROGRAM_DIR
     stage_parent = os.path.join(UPDATE_DIR, "v" + _ver_num_str(ver), "stage")
     if os.path.isdir(stage_parent):
         shutil.rmtree(stage_parent, ignore_errors=True)

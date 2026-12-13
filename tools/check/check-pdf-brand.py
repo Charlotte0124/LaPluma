@@ -128,8 +128,8 @@ def run_checks(mod, brand) -> int:
         dark = os.path.join(tmp, "dark.pdf")
         make_pdf(light)
         make_pdf(dark)
-        mod.postprocess(__import__("pathlib").Path(light), "L01-02 · 强化学习基础与贝尔曼方程")
-        mod.postprocess(__import__("pathlib").Path(dark), "L01-02 · 强化学习基础与贝尔曼方程", "#0E0E0C")
+        mod.postprocess(__import__("pathlib").Path(light), "L01-02 · 示例课：状态与贝尔曼方程")
+        mod.postprocess(__import__("pathlib").Path(dark), "L01-02 · 示例课：状态与贝尔曼方程", "#0E0E0C")
 
         # 2 每页都印了三样
         miss = []

@@ -58,6 +58,8 @@ PRESETS = {
             "figs_per_section": 1,
             "fig_cap": 40,
             "cites_per_section": 1,
+            "note_chars": (14, 28),
+            "eq_min": 0,
             "extras": [],
         },
     },
@@ -76,7 +78,9 @@ PRESETS = {
             "figs_per_section": 1,
             "fig_cap": 48,
             "cites_per_section": 2,
-            "extras": ["易错点"],
+            "note_chars": (24, 48),
+            "eq_min": 2,
+            "extras": [],
         },
     },
     "detailed": {
@@ -94,7 +98,9 @@ PRESETS = {
             "figs_per_section": 2,
             "fig_cap": 60,
             "cites_per_section": 2,
-            "extras": ["概念展开", "易错点", "与前后节的联系"],
+            "note_chars": (30, 60),
+            "eq_min": 3,
+            "extras": [],
         },
     },
 }
@@ -129,10 +135,11 @@ def targets(level: str | None = None, weights: dict | None = None) -> dict:
         except Exception:  # noqa: BLE001
             vals.append(PRESETS[level][key] / 100.0)
     w = sum(vals) / len(vals) if vals else 0.0
-    for name in ("sections", "points", "paragraphs", "example_steps", "quiz"):
+    for name in ("sections", "points", "paragraphs", "example_steps", "quiz", "note_chars"):
         a, b = lo[name], hi[name]
         t[name] = tuple(int(round(a[i] + (b[i] - a[i]) * w)) for i in range(2))
-    for name in ("examples_per_section", "glossary_min", "figs_per_section", "fig_cap", "cites_per_section"):
+    for name in ("examples_per_section", "glossary_min", "figs_per_section", "fig_cap",
+                 "cites_per_section", "eq_min"):
         t[name] = int(round(lo[name] + (hi[name] - lo[name]) * w))
     return t
 
@@ -161,44 +168,63 @@ def prompt_block(level: str | None = None, lang: str = "zh", weights: dict | Non
     if level == "compact" and not weights:
         return ""
     t = targets(level, weights)
+    nc = t.get("note_chars") or (24, 48)
     zh = (
         "\n详细程度补充要求（覆盖上面同类项里更小的数字，但不许违反硬规则；单段仍 ≤120 字，方便引擎拆段）：\n"
         "· 节数 %s；每节要点 %s 条，段落 %s 段；每段只讲一个意思，段与段之间要有递进。\n"
         "· 每个内容节至少 %d 道 eg；eg 的步骤写 %s 步，步骤要说清「为什么这么做」。\n"
-        "· 每个内容节 %s 张原件图（清单够才写）；图注仍要带「课件 p.N」。\n"
-        "· 术语表至少 %d 条；正文里的关键术语第一次出现时用一句话解释，不只写名字。\n"
+        "· 每个内容节 %s 张原件图（清单够才写）；图注要写「看什么」并带「课件 p.N」。\n"
+        "· 术语表至少 %d 条；每条解释 %d-%d 字、写两句（是什么 / 为什么或怎么用）；"
+        "带符号的词（如 V_π(s)、Q(s,a)、γ）要把符号写进解释里。\n"
         "· 自测 %s 题，至少 1 道跨节综合题；答案仍以「回看 §<节号>」结尾。\n"
         "· 每节至少 %d 处「课件 p.N」；补充的讲解也不能脱离课件事实。\n"
+        "· 课件里有公式 / 更新式 / 价值定义式时，eq 块至少 %d 个：照抄公式，每个 eq 后紧跟一个 table_sym"
+        "（符号 / 读法·含义 / 取值）；所有符号收进 appendix.symbols。\n"
         % (_range(t["sections"]), _range(t["points"]), _range(t["paragraphs"]),
            t["examples_per_section"], _range(t["example_steps"]),
            t["figs_per_section"] if t["figs_per_section"] > 1 else "1",
-           t["glossary_min"], _range(t["quiz"]), t["cites_per_section"])
+           t["glossary_min"], nc[0], nc[1], _range(t["quiz"]), t["cites_per_section"],
+           int(t.get("eq_min") or 0))
     )
     extras = t.get("extras") or []
     if extras:
         zh += "· 额外结构：%s（写成 h3 小标题或独立 p 段，不要只列名词）。\n" % "、".join(extras)
     if level == "detailed":
-        zh += ("· 每一节按「是什么 → 为什么 → 怎么用 → 容易错在哪」四层展开；"
-               "课件只有结论时，允许用课件已有的前提做推导，但必须标注「推导」。\n")
+        zh += ("· 每一节的展开顺序按这一节自己的内容类型定：定义型先给定义再举例；推导型先摆前提再一步步推；"
+               "流程型按步骤走；对比型先列表再逐条比；案例型先讲事件再抽结论。\n"
+               "· 不许每节都用「是什么 → 为什么 → 怎么用 → 易错点」同一套骨架；段首不要写"
+               "「是什么：」「为什么：」「怎么用：」「易错点：」「与前后节的联系：」这类标签；"
+               "「易错点」只在真有坑的地方写，整份不超过三分之一节。\n"
+               "· 课件只有结论、没有推导时，允许用课件已有的前提补推导，但必须标注「推导」。\n")
     en = (
         "\nDetail-level addendum (overrides smaller numbers above, never violates hard rules; "
         "keep each paragraph <= 60 words so the engine can split):\n"
         "· %s sections; %s key points and %s paragraphs per section, each paragraph one idea.\n"
         "· At least %d eg block(s) per content section; %s steps each, with the reason for each step.\n"
-        "· Up to %s source-slide figure(s) per content section (only if the list allows); keep 「课件 p.N」.\n"
-        "· Glossary at least %d rows; explain each key term in one sentence at first use.\n"
+        "· Up to %s source-slide figure(s) per content section (only if the list allows); the caption says "
+        "what to look at and keeps 「课件 p.N」.\n"
+        "· Glossary at least %d rows; every note is %d-%d characters in two sentences (what it is / why or how); "
+        "spell out the symbol (V_π(s), Q(s,a), γ) inside the note when the term has one.\n"
         "· %s quiz items, at least one cross-section question; answers end with 「Review §<no>」.\n"
         "· At least %d 「课件 p.N」 citation(s) per section; added explanation must stay inside the slides' facts.\n"
+        "· When the slides carry formulas / update rules / value definitions, use at least %d eq block(s): copy the "
+        "formula, then add one table_sym right after it (symbol / reading and meaning / value range); collect all "
+        "symbols in appendix.symbols.\n"
         % (_range(t["sections"]), _range(t["points"]), _range(t["paragraphs"]),
            t["examples_per_section"], _range(t["example_steps"]),
            t["figs_per_section"] if t["figs_per_section"] > 1 else "1",
-           t["glossary_min"], _range(t["quiz"]), t["cites_per_section"])
+           t["glossary_min"], nc[0], nc[1], _range(t["quiz"]), t["cites_per_section"],
+           int(t.get("eq_min") or 0))
     )
     if extras:
         en += "· Extra structure: %s (as h3 subheads or standalone paragraphs, not bare nouns).\n" % ", ".join(extras)
     if level == "detailed":
-        en += ("· Expand every section as what -> why -> how -> common mistakes. When the slides only state a "
-               "result, derive it from premises already in the slides and mark it as a derivation.\n")
+        en += ("· Choose the order of each section by its own type: definition first then example; derivation from "
+               "given premises step by step; procedure by steps; comparison by table then point-by-point; case by "
+               "the story then the conclusion. Never force every section through what -> why -> how -> mistakes, "
+               "never open a paragraph with those labels, and write common mistakes only where a real trap exists "
+               "(at most one third of the sections). When the slides only state a result, derive it from premises "
+               "already in the slides and mark it as a derivation.\n")
     return en if str(lang).lower().startswith("en") else zh
 
 

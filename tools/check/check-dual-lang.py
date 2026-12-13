@@ -118,9 +118,13 @@ def run(selftest=False):
     if _profile.normalize(None) != "standard":
         fails.append("D2 默认档位不是标准（界面只留标准 / 详细）")
     det = _profile.prompt_block("detailed", "zh")
-    for kw in ("4-7 段", "32 条", "6-8 题", "四层展开"):
+    # 2026-12-09：原来这里要求「四层展开」，用户说「说话太模板化了……全部都是 是什么 / 为什么 / 怎么用 /
+    #   易错点 / 与前后节的联系」，所以详细档改成「按节型选骨架」，关键词跟着换（判据与提示词同一份口径）。
+    for kw in ("4-7 段", "32 条", "6-8 题", "按这一节自己的内容类型定", "eq 块至少"):
         if kw not in det:
             fails.append("D2 detailed 提示词缺「%s」" % kw)
+    if "四层展开" in det:
+        fails.append("D2 detailed 又回到了「四层展开」模板骨架")
     if not _profile.is_upgrade("compact", "detailed") or _profile.is_upgrade("detailed", "compact"):
         fails.append("D2 升级判定反了")
     if _profile.targets("compact", {"depth": 100, "breadth": 100, "examples": 100, "figures": 100,

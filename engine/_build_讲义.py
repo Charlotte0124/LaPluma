@@ -395,6 +395,126 @@ def ensure_figures(lesson: dict, emit=print, avail: list | None = None) -> dict:
     return stats
 
 
+def _place_figures(lesson: dict, emit=print) -> int:
+    """S1（2026-12-10）：把每张 fig 从节尾挪到「讲它的那一段」后面。
+
+    为什么要有这一步：数据里 fig 块几乎都排在节尾（模型先写完正文再补图），
+    渲染器照序出，就变成「先一整页文字、再一整页图」。图注里已经带「课件 p.N」，
+    段落里也常带同一页出处，所以可以确定性地算一次归属：
+      · 图注与段落文字 2-gram 重合 ≥3 → 强匹配（+60）；重合越多分越高（10/条）；
+      · 段落带「课件 p.N」且与图同页 → +40；
+      · 同一段落已经挂过一张图 → -25（尽量分给不同段，避免两张图挤在同一段旁）。
+    返回移动张数。找不到归属的图留在节尾（宁可不动，也不乱塞）。
+    """
+    moved = 0
+    for sec in lesson.get('sections') or []:
+        body = list(sec.get('body') or [])
+        figs = [b for b in body if b and b[0] == 'fig']
+        if not figs:
+            continue
+        out = [b for b in body if not (b and b[0] == 'fig')]
+        anchored = set()
+        for fb in figs:
+            page = _page_of_ref(fb[1]) or 0
+            cap = fb[2] if len(fb) > 2 else ''
+            cq = _bigrams(cap)
+            best, best_s = None, 0
+            fallback = None
+            for i, b in enumerate(out):
+                if not b or b[0] not in ('p', 'note'):
+                    continue
+                txt = b[1] if b[0] == 'p' else b[2]
+                ov = len(cq & _bigrams(txt))
+                score = ov * 10
+                if page and ('课件 p.%d' % page) in txt:
+                    score += 40
+                if ov >= 3:
+                    score += 60
+                if score > 0 and fallback is None:
+                    fallback = i
+                if id(b) in anchored:
+                    continue          # 一张图一个段落，避免两张图并排把正文挤成窄条
+                if score > best_s:
+                    best, best_s = i, score
+            if best is None and fallback is not None:
+                best = fallback
+            if best is None:
+                out.append(fb)
+            else:
+                out.insert(best + 1, fb)
+                anchored.add(id(out[best]))
+                moved += 1
+        sec['body'] = out
+    if moved:
+        emit('[图] S1：%d 张图挪到「讲它的那一段」后面（原来都在节尾）' % moved)
+    return moved
+
+
+def _block_h_mm(b) -> float:
+    """粗略高度（mm），只用来决定「这一节要不要分两页、在哪切」，不进 PDF。"""
+    k = b[0] if b else ''
+    if k == 'p':
+        n = len(re.sub(r'<[^>]+>', '', str(b[1])))
+        return 6.4 * max(1, -(-n // 44)) + 5
+    if k == 'q':
+        return 16
+    if k == 'fig':
+        return 74
+    if k == 'eg':
+        return 30 + 6 * len(b[2])
+    if k == 'eq':
+        return 22
+    if k == 'table':
+        return 16 + 8 * len(b[2])
+    if k == 'table_sym':
+        return 14 + 7 * len(b[2])
+    if k in ('ul', 'ol'):
+        return 6 + 5 * len(b[1])
+    if k == 'note':
+        return 24
+    if k == 'h3':
+        return 10
+    if k == 'code':
+        return 32
+    if k == 'svg':
+        return 60
+    return 0
+
+
+def _balance_sections(lesson: dict, emit=print) -> int:
+    """详细档一节两页（2026-12-10，用户「一页放不下就拆两页」）。
+
+    估算一节的版面高度；超过一页的在「安全块边界」插一次翻页 + h3「本节（续）」。
+    安全边界 = p / eg / eq / table / note 这类块的起点，且不把「段落 + 紧跟的图」拆开。
+    只切一次（两页）；两页还装不下的，留给版式门报红，不在这里硬塞。
+    """
+    split = 0
+    for sec in lesson.get('sections') or []:
+        body = list(sec.get('body') or [])
+        total = 0.85 * (42 + sum(_block_h_mm(b) for b in body))
+        if total <= 268:
+            continue
+        # B 方案（2026-12-10 用户选）：第二页 = 练习 + 原文对照。
+        # 切在「第一道例题」前；没有例题的节切在最后一段前。
+        idx = next((i for i, b in enumerate(body) if b and b[0] == 'eg'), None)
+        if idx is None:
+            idx = next((i for i in range(len(body) - 1, -1, -1)
+                        if body[i] and body[i][0] == 'p'), None)
+        if idx is None:
+            continue
+        quotes = [q for q in body if q and q[0] == 'q']
+        body.insert(idx, ('pb',))
+        body.insert(idx + 1, ('h3', '本节（续）· 例题与原文'))
+        if quotes:
+            body.insert(idx + 2, ('quotes', [(q[1], q[2] if len(q) > 2 else '') for q in quotes]))
+
+        sec['body'] = body
+        split += 1
+    if split:
+        emit('[版式] S1：%d 个超长节拆成两页（在安全块边界翻页，第二页带「本节（续）」）' % split)
+    return split
+
+
 def fig_src(name: str) -> str:
     """把图片引用变成能直接加载的 src；找不到就记进 MISSING（上层据此报「缺图不打」）。"""
     hit = _match_fig(name, CURRENT_AVAIL)
@@ -436,6 +556,7 @@ CSS = """
   }
   @page{size:A4; margin:15mm 16mm 16mm}
   h2,h3{break-after:avoid}
+  /* 2026-12-10 用户：不接受连续排版 → 每节仍起新页；长节自然续到下一页，页满再续。 */
   h2{break-before:page}
   /* 2026-12-03 用户：每节开头那块不用旧名了，改叫「章节引言」：
      先用一小段说清这一节讲什么，再列 2–4 条本节重点，每条带出处。 */
@@ -451,7 +572,8 @@ CSS = """
   .lec-points .lp-src{color:var(--dim); font-size:8pt; margin-left:1.5mm}
   .pb{break-before:page}
   p,li{break-inside:avoid}
-  section.sec{break-inside:avoid}
+  /* 2026-12-10 S1 图文同排：节内允许跨页续排，图跟着段落走，不再「整节不拆」把内容硬切 */
+  section.sec{break-inside:auto}
   p,li{orphans:2; widows:2}
   figure,.eq,.note,blockquote,table.sym,pre.code,.eg{break-inside:avoid}
   .eg .ask{break-after:avoid}
@@ -492,14 +614,18 @@ CSS = """
   ol{counter-reset:n}
   ol li{counter-increment:n}
   ol li::before{content:counter(n) "."; color:var(--amber); font-variant-numeric:tabular-nums}
-  blockquote{margin:3.2mm 0; padding:3mm 4mm; background:var(--card); border-radius:8px;
-             border-left:2px solid var(--amber)}
-  blockquote .en{display:block; font-family:Georgia,"Times New Roman",serif; font-size:9.9pt;
-                 color:var(--text); line-height:1.7}
-  blockquote .ref{display:block; text-align:right; color:var(--mute); font-size:8.6pt; margin-top:1.2mm}
+  /* 2026-12-10 S1：引文从「整块卡片」压成两行小条；2 个词的标题不再占一大块 */
+  blockquote{margin:2.4mm 0 3mm; padding:1.6mm 0 1.6mm 3.4mm; background:transparent;
+             border-radius:0; border-left:2px solid #3A3A30}
+  blockquote .en{display:block; font-family:Georgia,"Times New Roman",serif; font-size:9.5pt;
+                 color:var(--text); line-height:1.62}
+  blockquote .ref{display:block; text-align:left; color:var(--mute); font-size:7.9pt; margin-top:.8mm}
   .eq{margin:3mm 0 0; padding:2.8mm 4mm; background:var(--code); border:1px solid var(--line);
-      border-radius:8px; font-family:"Cambria Math",Cambria,Georgia,"Times New Roman",serif;
-      font-size:10.4pt; line-height:2.05; white-space:pre-wrap; overflow-wrap:anywhere}
+      border-radius:8px; font-family:Cambria,Georgia,"Times New Roman",serif;
+      font-size:10.8pt; font-weight:700; line-height:2.05; white-space:pre-wrap; overflow-wrap:anywhere}
+  /* 2026-12-10：Cambria Math 没有粗体，PDF 里会掉回 regular；公式改用 Cambria 粗体，
+     再补一点描边，打印出来也是实心粗，不会「看着像粗、抽出来是细」。 */
+  .eq{ -webkit-text-stroke:0.25px currentColor }
   table.sym{width:100%; border-collapse:collapse; margin:0 0 3.4mm; font-size:8.8pt;
             table-layout:fixed}
   table.sym th{background:transparent; color:var(--mute); font-weight:600;
@@ -512,6 +638,19 @@ CSS = """
   .note .tag{display:inline-block; color:var(--amber); font-size:8.4pt; letter-spacing:.06em;
              margin-right:2mm; border:1px solid var(--line); border-radius:5px; padding:.2mm 1.6mm}
   figure{margin:3.6mm 0}
+  /* 2026-12-10 S1：图作为段落的一部分（右侧浮动），与讲它的那段绑在一起、跨页也不拆 */
+  .quotes{margin:4mm 0 3mm; padding:4.2mm 5mm; background:var(--card); border:1px solid var(--line);
+          border-radius:10px; break-inside:auto}
+  .quotes .qh{color:var(--amber); font-size:9pt; letter-spacing:.12em; margin-bottom:2.2mm}
+  .quotes .srcq{margin:3.2mm 0}
+  .quotes .srcq .en{display:block; font-family:Georgia,"Times New Roman",serif; font-size:10pt;
+                 line-height:1.85; color:var(--text)}
+  .quotes .srcq .ref{display:block; color:var(--mute); font-size:8pt; margin-top:.6mm}
+  .figrow{break-inside:avoid}
+  .figrow::after{content:""; display:block; clear:both}
+  .figrow .figs figure{float:right; width:56mm; margin:1mm 0 3mm 5mm}
+  .figrow .figs figure + figure{clear:right}
+  .figrow .figs figure img{max-height:70mm}
   pre.code{margin:3mm 0; padding:3mm 4mm; background:#0F0F0D; border:1px solid var(--line);
            border-left:3px solid var(--amber); border-radius:6px; overflow-wrap:anywhere;
            white-space:pre-wrap; font-family:Consolas,"Courier New",monospace; font-size:8.9pt;
@@ -572,9 +711,13 @@ def render_block(b):
     if kind == 'ol':
         return '<ol>\n' + '\n'.join('  <li>%s</li>' % x for x in b[1]) + '\n</ol>'
     if kind == 'code':                  # (lang 标签, 代码文本, 说明)
-        esc = (b[2].replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'))
+        code_esc = (b[2].replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'))
         cap = ('<span class="cap">%s</span>' % b[3]) if len(b) > 3 and b[3] else ''
-        return '<pre class="code">%s%s</pre>' % (cap, esc)
+        return '<pre class="code">%s%s</pre>' % (cap, code_esc)
+    if kind == 'quotes':                # ([(原句, 出处), ...]) 第二页「原文对照」
+        items = ''.join('<div class="srcq"><span class="en">%s</span><span class="ref">%s</span></div>'
+                        % (esc(t), esc(loc)) for t, loc in b[1])
+        return '<div class="quotes"><div class="qh">原文对照 · 这一节引到的原句</div>%s</div>' % items
     if kind == 'eg':                    # (题面, [步骤], 答案)
         steps = ''.join('<li>%s</li>' % x for x in b[2])
         return ('<div class="eg"><div class="ask">%s</div><ol>%s</ol><div class="a">%s</div></div>'
@@ -601,6 +744,26 @@ def render_block(b):
     if kind == 'eq':                     # 公式块（内容门：含 = 的 .eq 后 400 字符内必须有 table.sym）
         return '<div class="eq">%s</div>' % b[1]
     raise ValueError('unknown block: %r' % (kind,))
+
+
+def _render_blocks(blocks) -> str:
+    """S1：段落后面紧跟的 fig 合成一组 .figrow（图右浮动、与段落同页），其余照旧。"""
+    out, i = [], 0
+    while i < len(blocks):
+        b = blocks[i]
+        if (b and b[0] == 'p' and i + 1 < len(blocks)
+                and blocks[i + 1] and blocks[i + 1][0] == 'fig'):
+            figs, j = [], i + 1
+            while j < len(blocks) and blocks[j] and blocks[j][0] == 'fig':
+                figs.append(render_block(blocks[j]))
+                j += 1
+            out.append('<div class="figrow"><div class="figs">%s</div><p>%s</p></div>'
+                       % ('\n'.join(figs), b[1]))
+            i = j
+        else:
+            out.append(render_block(b))
+            i += 1
+    return '\n'.join(out)
 
 
 # ── 语言档（2026-11-18）────────────────────────────────────────────────────────
@@ -662,6 +825,8 @@ def build(lesson: dict) -> str:
     global CURRENT_AVAIL
     CURRENT_AVAIL = figure_files(no)
     ensure_figures(L, emit=print)
+    _place_figures(L, emit=print)
+    _balance_sections(L, emit=print)
     out = []
     out.append('<!DOCTYPE html>\n<html lang="%s" data-theme="dark" data-reader="大学" data-lang="%s">'
                % ("en" if lang == "en" else "zh-CN", lang))
@@ -701,7 +866,7 @@ def build(lesson: dict) -> str:
 
     # 正文章节
     for s in L['sections']:
-        body = '\n'.join(render_block(b) for b in s['body'])
+        body = _render_blocks(s['body'])
         lec = _lec_html(lab, s)
         main, sub = head_of(s)
         out.append('<section class="sec">\n'

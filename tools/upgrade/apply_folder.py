@@ -165,9 +165,15 @@ def relaunch(root: str) -> bool:
         return False
     try:
         # DETACHED_PROCESS：更新器退出后，新进程仍活着
+        # 2026-12-13：原来用 DETACHED_PROCESS(0x8) 起 powershell —— 实测在「无控制台」的更新器里
+        #   它会当场退出、连一行日志都没有，用户看到的就是「点了更新、窗口关了、再也没回来」。
+        #   CREATE_NO_WINDOW(0x08000000) 给子进程一个隐藏控制台，powershell 正常跑；
+        #   三个句柄显式接 DEVNULL，避免继承到已关闭的 stdout（PowerShell 会因此静默退出）。
         subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
                           "-WindowStyle", "Hidden", "-File", ps, "-Windowed"],
-                         cwd=root, close_fds=True, creationflags=0x00000008)
+                         cwd=root, close_fds=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, creationflags=0x08000000)
         log("已重新启动：%s" % ps)
         return True
     except Exception as e:  # noqa: BLE001

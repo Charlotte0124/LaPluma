@@ -59,6 +59,16 @@ FIG_CROP_TARGET_PX = 1000
 FIG_CROP_DPI_MAX = 150
 FIG_LOW_HEAD = ("目录", "大纲", "致谢", "参考", "参考文献", "复习", "作业", "本章小结",
                 "agenda", "outline", "thank", "reference", "revision", "homework", "outcomes")
+# 2026-12-09 用户：「如果原课件是这种网格格式 他不会筛选 而直接粘贴上去了」。
+#   有些课件是按「讲义拼版」导出的：一页 PDF 并排 2×3 / 2×4 张幻灯片（实测一份 13 页课件：
+#   每页 2 列 × 3 行、每格 240.8×180.6pt）。这种页整页贴进讲义就是
+#   一面缩略图墙：字看不清，图注也说不清「这一页是什么」。现在按格切成单张幻灯片再导出。
+GRID_MIN_CELLS = 4        # 一页里同尺寸、同源图块 ≥4 个才当作拼版页（2×2 起）
+GRID_SAME_TOL = 0.03      # 同一组格的宽 / 高相对差上限（拼版页实测完全一致）
+GRID_COVER_MIN = 0.45     # 这些格合计占页 ≥45%（实测 2×3 约 52%）；防「4 个图标」误判
+GRID_PANEL_PX = 1000      # 单张幻灯片目标宽度像素（讲义里约 17cm 宽 ≈ 150dpi）
+GRID_PANEL_DPI_MAX = 300  # 单张幻灯片 dpi 上限（格只有 240pt 宽，150dpi 才 500px，偏糊）
+FIG_CACHE_V = 2           # 图清单缓存版本：切图口径一变就 +1，别复用旧口径的 pNNN.png
 GLOSSARY_MIN = 20        # 内容门要求的最小术语条数
 # 表格（2026-11-23）：get_text 会把表格拍平，有真表时补一段结构化文字
 TABLE_MIN_ROWS = 2
@@ -69,33 +79,49 @@ ORIG_DIR = "00_原件"
 _SYS_ZH = """你是课程讲义编辑。把给定课件（逐页文本，页码已标）整理成一份可打印自学的讲义数据。
 硬规则（全部遵守）：
 1. 只用课件里真实存在的内容，禁止编造事实、数字、药名；课件没写的就不写。
-2. 每节至少一处出处标注，格式严格为「课件 p.N」；引用原句用 q 块。
+2. 每节至少一处出处标注，格式严格为「课件 p.N」；每节至少 1 个 q 块，照抄课件原句（不许改写后当引文）。
 3. 每节必须有 lec（章节引言，1-2 句，说清这一节讲什么）和 lec_points（2-3 条本节重点，每条带「课件 p.N」或 §节号）。
-4. 每个内容节（§0 导读除外）至少一个 eg（例题 / 计算 / 配制步骤）。
+4. 每个内容节（§0 导读除外）至少一个 eg（例题 / 计算 / 配制步骤）。题面要用课件里的真实数据或公式；
+   不要写「怎么安排复习时间」这类与课件无关的通用建议——那不是这一讲的例题。
 5. 每节 2-4 段，单段 ≤ 120 字；整节控制在一页内（约 600 字），宁多分节。
-6. 术语表至少 20 条，每条带页码。
+6. 术语表至少 20 条，每条带页码，解释写两句 30-60 字：第一句「是什么」，第二句「为什么 / 用在哪」；
+   这个词有符号或公式（如 V_π(s)、Q(s,a)、γ、π(a|s)）时，解释里必须写出这个符号，不能只写中文名。
 7. 自测 3-6 题，答案末尾必须写「回看 §<节号>」。
 8. 只输出 JSON，不要 markdown 代码围栏，不要注释，json.loads 可直接解析。
 9. 全中模式：正文中文；术语英文只在术语表给，正文不要自己加英文括号。
 10. 节数 8-12 节，no 从 0 连续；summary / glossary / appendix / quiz 的 no 顺延。
 11. 输出尽量紧凑，避免超出输出长度。
-12. 原件图（重要，用户 2026-11-21 明确要求「要能看到原件的图」）：输入末尾给了本讲导出的课件页图清单。
-    每个内容节（§0 导读除外）在正文末尾放 1 个 fig 块，按课件页顺序取图：
-      · 格式：["fig", "gen/<讲号>/pNNN.png", "这张图画的是什么（课件 p.N）"]；
-      · 路径只能原样照抄清单里的，不得改名、加前缀或编造；
-      · 图注要写清它是什么，并带「课件 p.N」出处（引擎会自动加「图 N ·」编号）；
-      · 不要只在正文里写「见图」而不用 fig 块；清单为空才不写 fig。
+12. 原件图（用户 2026-11-21「要能看到原件的图」、2026-12-09「网格格式要筛选，不要直接粘贴」）：
+    输入末尾给了本讲导出的课件页图清单。每个内容节（§0 导读除外）在正文末尾放 1 个 fig 块：
+      · 格式：["fig", "gen/<讲号>/pNNN.png", "这一张画的是什么 + 看图时该看哪里（课件 p.N）"]；
+      · 清单里标「p.N 第k张」的，是同一页 PDF 上并排的第 k 张幻灯片（上→下、左→右）：
+        要选与本节内容对得上的那一张，不要按清单顺序顺次拿，更不要把整页拼版当一张图；
+      · 图注要写「看什么」（例如「看左图虚线路径与 forbidden 格」），不要只复述页面标题；
+      · 路径只能原样照抄清单里的，不得改名、加前缀或编造；清单里没有对得上的图就不放 fig。
+13. 去模板化（用户 2026-12-09「说话太模板化了」）：
+    · 段首不许写「是什么：」「为什么：」「怎么用：」「易错点：」「与前后节的联系：」这类标签；
+    · 每节的展开顺序按这一节的内容自己定：定义型先给定义再举例，推导型先摆前提再逐步推，
+      流程型按步骤走，对比型先列表再逐条比，案例型先叙述再抽结论；
+    · 相邻几节的开头句式不要一个样；「易错点」只在真有坑的地方写，整份别超过三分之一节。
+14. 公式与符号（用户 2026-12-09「很多地方的公式和符号没有」）：
+    课件出现公式 / 更新式 / 价值定义式时，用 eq 块照抄（下标用 <sub>、上标用 <sup>，不要写 plain 文本），
+    紧跟**一个 table_sym 块**逐符号解释（三列：符号 / 读法·含义 / 取值），公式里的每个符号都要有一行；
+    所有符号同时收进 appendix.symbols。eq 后面没有 table_sym 的话，内容门会直接判红、成品打不出来。
 """
 
 _SYS_EN = """You are a course handout editor. Turn the given lecture slides (page texts, page numbers marked) into printable self-study handout data.
 Hard rules:
 1. Use ONLY facts present in the slides. Never invent facts, numbers, or drug names.
-2. Every section cites at least one source as "课件 p.N" (keep this exact Chinese marker); use q blocks for direct quotes.
+2. Every section cites at least one source as "课件 p.N" (keep this exact Chinese marker) and carries at least
+   one q block quoting the slide verbatim (never rewrite a quote and present it as verbatim).
 3. Every section needs "lec" (chapter overview, 1-2 sentences: what this section teaches) and "lec_points" (2-3 key points, each with a "课件 p.N" or §section anchor).
-4. Every content section (except §0) needs at least one "eg" block (worked example / calculation / preparation steps).
+4. Every content section (except §0) needs at least one "eg" block (worked example / calculation / preparation
+   steps) built on the slides' own numbers or formulas — not generic advice such as "how to plan your revision".
 5. Each section 2-4 paragraphs, at most 60 words each; keep one section within one printed page (~350 words).
-6. Glossary at least 20 rows, each with a page: [中文术语, English term, "课件 p.N", one-line note]
-   (the engine prints English first and 中文原名 second in English handouts — keep the Chinese original in data).
+6. Glossary at least 20 rows, each with a page: [中文术语, English term, "课件 p.N", note]. The note is TWO
+   sentences of 30-60 characters (what it is / why or where it is used) and spells out the symbol
+   (V_π(s), Q(s,a), γ) whenever the term has one. (The engine prints English first and 中文原名 second in
+   English handouts — keep the Chinese original in data.)
 7. Quiz 3-6 items; every answer ends with "Review §<section no>".
 8. Output JSON only, no code fences, no comments; must parse with json.loads.
 9. Full-English mode — professional names (用户 2026-11-21「CO2（二氧化碳）而不是直接取代」):
@@ -108,12 +134,24 @@ Hard rules:
    "carbon dioxide" alone (Chinese original replaced). Never drop or replace the Chinese original.
 10. 8-12 sections, no starting at 0; summary / glossary / appendix / quiz numbers follow.
 11. Be compact to fit the output limit.
-12. Source-slide figures (important): the input ends with a list of exported slide-page images.
-    For EVERY content section (except §0) add ONE fig block at the end of its body, in slide-page order:
-      ["fig", "gen/<no>/p012.png", "what the slide shows（课件 p.N）"]
-    Copy the path EXACTLY from the list — never rename it, add a prefix, or invent one. Keep the "课件 p.N"
-    source marker in the caption (the engine adds "图 N ·" automatically). Do not merely write "see the figure"
-    in prose without a fig block. If the list is empty, emit no fig blocks.
+12. Source-slide figures (important): the input ends with a list of exported slide-page images. When one PDF
+    page is a multi-slide handout sheet, each slide is exported separately and labelled 「p.N 第k张」.
+    For EVERY content section (except §0) add ONE fig block at the end of its body:
+      ["fig", "gen/<no>/p012.png", "what this slide shows + what to look at（课件 p.N）"]
+    Pick the slide whose text matches THIS section — not the next row of the list, and never the whole
+    multi-slide sheet. Copy the path EXACTLY — never rename it, add a prefix, or invent one. The caption says
+    what to look at (e.g. "follow the dashed path to the forbidden cell"), not just the slide title, and keeps
+    the "课件 p.N" marker (the engine adds "图 N ·"). If no exported slide matches the section, emit no fig block
+    rather than a wrong one. Do not write "see the figure" in prose without a fig block.
+13. No template voice (user 2026-12-09 "too templated"): never open a paragraph with a label such as
+    what/why/how/common-mistakes/links-to-other-sections. Choose each section's order by its own type
+    (definition, derivation, procedure, comparison, case). Vary the opening sentences of neighbouring
+    sections, and write "common mistakes" only where a real trap exists (at most one third of the sections).
+14. Formulas and symbols (user 2026-12-09 "many formulas and symbols are missing"): when the slides carry a
+    formula / update rule / value definition, add an eq block and copy the formula (use <sub> / <sup>, never
+    plain text), then add ONE table_sym block right after it explaining every symbol (three columns:
+    symbol / reading and meaning / value range). Collect the same symbols in appendix.symbols. An eq block
+    without a following table_sym fails the content gate and no PDF is produced.
 """
 
 _SCHEMA = """{
@@ -123,6 +161,9 @@ _SCHEMA = """{
      "lec_points": [["本节重点一", "课件 p.5"], ["本节重点二", "§2"]],
      "body": [["p", "段落，标出处（课件 p.5）"], ["q", "课件原句", "课件 p.5"],
               ["ul", ["要点一", "要点二"]], ["eg", "题面", ["步骤1", "步骤2"], "答案"],
+              ["eq", "V_π(s) = Σ_a π(a|s) · Q(s,a)，公式原文照抄，次方用 <sup>、下标用 <sub>"],
+              ["table_sym", ["符号", "读法·含义", "取值"], [["V<sub>π</sub>(s)", "v pi of s：状态价值", "实数"]]],
+              ["note", "提示", "一句提醒"],
               ["table", ["列一", "列二"], [["a", "b"]], ["50%", "50%"]]]}
   ],
   "summary": {"no": "6", "zh": "本讲小结", "en": "Takeaways", "lec": "…",
@@ -130,7 +171,7 @@ _SCHEMA = """{
     "head": ["要做什么", "要点", "怎么验"], "head_widths": ["26%", "42%", "32%"],
     "rows": [["…", "…", "…"]], "tail": "一句收尾"},
   "glossary": {"no": "7", "zh": "术语表", "en": "Glossary", "lec": "…",
-    "rows": [["中文术语", "English", "课件 p.N", "解释"]]},
+    "rows": [["中文术语", "English", "课件 p.N", "解释（两句：是什么 / 为什么或怎么用，含符号）"]]},
   "appendix": {"no": "8", "zh": "附录", "en": "Appendix", "lec": "…",
     "symbols": [["符号/缩写", "读法·含义", "出处"]], "myths_title": "常见误解", "myths": ["…"]},
   "quiz": {"no": "9", "zh": "自测", "en": "Self-check", "lec": "…",
@@ -262,6 +303,94 @@ def _table_text(page) -> str:
         return ""
 
 
+def _grid_panels(page, infos: list) -> list:
+    """讲义拼版页 → [(格号, (x0, y0, x1, y1)), …]，按「上→下、左→右」编号；不是拼版返回 []。
+
+    认法（只有版面事实，不猜语义）：
+      · 同一 xref 的图块在一页里出现 ≥4 次（拼版页的每格底图是同一张）；
+      · 这些块宽高一致（相对差 ≤3%）、排成 ≥2 列 × ≥2 行；
+      · 合计占页 ≥45%（4 个图标凑不出这个面积）。
+    缺格也认：底图可能少画一格（实测第 13 页只有 5 块、但网格仍是 2×3），
+    所以按列 × 行还原全部格子，空格的文字为空、导出时跳过。
+    """
+    try:
+        groups = {}
+        for im in infos or ():
+            xref = im.get("xref")
+            bb = im.get("bbox") or None
+            if not xref or not bb:
+                continue
+            groups.setdefault(int(xref), []).append((float(bb[0]), float(bb[1]),
+                                                     float(bb[2]), float(bb[3])))
+        if not groups:
+            return []
+        r = page.rect
+        parea = (r.width * r.height) or 1.0
+        best = None
+        for xref, bbs in groups.items():
+            if len(bbs) < GRID_MIN_CELLS:
+                continue
+            ws = [b[2] - b[0] for b in bbs]
+            hs = [b[3] - b[1] for b in bbs]
+            if max(ws) <= 1 or max(hs) <= 1:
+                continue
+            if (max(ws) - min(ws)) > GRID_SAME_TOL * max(ws):
+                continue
+            if (max(hs) - min(hs)) > GRID_SAME_TOL * max(hs):
+                continue
+            _cover = sum(w * h for w, h in zip(ws, hs)) / parea
+            if _cover <= 0:
+                continue
+            if best is None or len(bbs) > len(best):
+                best = bbs
+        if not best:
+            return []
+        bbs = best
+        w = sum(b[2] - b[0] for b in bbs) / len(bbs)
+        h = sum(b[3] - b[1] for b in bbs) / len(bbs)
+
+        def _cl(vals, tol):
+            out = []
+            for v in sorted(vals):
+                if out and abs(v - out[-1][-1]) <= tol:
+                    out[-1].append(v)
+                else:
+                    out.append([v])
+            return [sum(g) / len(g) for g in out]
+
+        xs = _cl([b[0] for b in bbs], max(2.0, r.width * 0.02))
+        ys = _cl([b[1] for b in bbs], max(2.0, r.height * 0.02))
+        if len(xs) < 2 or len(ys) < 2 or len(xs) * len(ys) < GRID_MIN_CELLS:
+            return []
+        # 占页比按「还原出来的整张网格」算，不按实有块：拼版页可能少画一格（实测第 13 页 5/6），
+        #   但网格本身仍是 2×3；4 个图标凑成的 2×2 只有 40% 上下，仍会被挡在外面。
+        grid_cover = len(xs) * len(ys) * w * h / parea
+        if grid_cover < GRID_COVER_MIN:
+            return []
+        if len(xs) * len(ys) > len(bbs) + 2:       # 还原出的格子比实有块多太多 → 不是拼版
+            return []
+        out, k = [], 0
+        for y in ys:
+            for x in xs:
+                k += 1
+                if x + w > r.x1 + 1 or y + h > r.y1 + 1:
+                    continue
+                out.append((k, (x, y, x + w, y + h)))
+        return out
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _panel_text(page, rect) -> str:
+    """一整格幻灯片自己的文字（按格裁出来读，不是整页）。"""
+    try:
+        import pymupdf
+        t = page.get_text("text", clip=pymupdf.Rect(*rect)) or ""
+    except Exception:  # noqa: BLE001
+        return ""
+    return "\n".join(x.strip() for x in t.splitlines() if x.strip())
+
+
 def page_blocks(pdf: str) -> tuple[list, int, int]:
     """PDF → 每页一块「【课件 p.N】+ 文字（有表格就附结构化表格）」。
 
@@ -275,6 +404,25 @@ def page_blocks(pdf: str) -> tuple[list, int, int]:
     blocks, n = [], 0
     total = len(doc)
     for i, pg in enumerate(doc, 1):
+        # 2026-12-09：拼版页按格给文字，模型才知道「p.2 的第 4 张写了什么」，
+        #   才有机会把「该看哪一张」对上（原来 6 张幻灯片的文字糊成一段）。
+        try:
+            infos = pg.get_image_info(xrefs=True) or []
+        except Exception:  # noqa: BLE001
+            infos = []
+        panels = _grid_panels(pg, infos)
+        if panels:
+            parts = []
+            for k, rect in panels:
+                pt = _panel_text(pg, rect)
+                if pt:
+                    parts.append("[第%d张]\n%s" % (k, pt))
+            if parts:
+                tab = _table_text(pg)
+                blocks.append("【课件 p.%d】\n本页是讲义拼版（%d 张幻灯片，按上→下、左→右编号）：\n%s%s"
+                              % (i, len(panels), "\n".join(parts), (("\n" + tab) if tab else "")))
+                n += 1
+                continue
         t = (pg.get_text("text") or "").strip()
         tab = _table_text(pg)
         if not t and not tab:
@@ -317,6 +465,23 @@ def _save_page_png(page, out_root: str, i: int, clip=None) -> str | None:
         w_pt = max(1.0, clip[2] - clip[0])
         dpi = int(min(FIG_CROP_DPI_MAX, max(96, round(FIG_CROP_TARGET_PX * 72.0 / w_pt))))
         page.get_pixmap(dpi=dpi, clip=pymupdf.Rect(*clip)).save(dst)
+        return name
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _save_panel_png(page, out_root: str, i: int, k: int, rect) -> str | None:
+    """拼版页里的第 k 张幻灯片 → pNNN_k.png（2026-12-09）。
+
+    文件名里保留页码 pNNN：图注、引用跳转、「只给页码」的修正都靠它，不因切格而变。
+    """
+    try:
+        import pymupdf
+        name = "p%03d_%d.png" % (i, k)
+        dst = os.path.join(out_root, name)
+        w_pt = max(1.0, rect[2] - rect[0])
+        dpi = int(min(GRID_PANEL_DPI_MAX, max(96, round(GRID_PANEL_PX * 72.0 / w_pt))))
+        page.get_pixmap(dpi=dpi, clip=pymupdf.Rect(*rect)).save(dst)
         return name
     except Exception:  # noqa: BLE001
         return None
@@ -411,6 +576,9 @@ def real_figure_pages(pdf: str) -> set:
                     infos = page.get_image_info(xrefs=True)
                 except Exception:  # noqa: BLE001
                     continue
+                if _grid_panels(page, infos):
+                    out.add(i)             # 拼版页：每一格都是一张真幻灯片，别当成「纯文字页」剔掉
+                    continue
                 r = page.rect
                 parea = (r.width * r.height) or 1.0
                 imgs = []
@@ -435,13 +603,27 @@ def real_figure_pages(pdf: str) -> set:
     return out
 
 
+class FigList(list):
+    """[(相对路径, 页码), …] + 每张「这一张写了什么」的短提示（hints，只给提示词用）。
+
+    为什么是 list 的子类：调用方（draft / 判据 / 缓存）一直在按二元组解包，
+    换字典会牵一片；子类既能保持 [] 的用法，又能带上不参与排序的提示。
+    """
+
+    def __init__(self, items=(), hints: dict | None = None):
+        super().__init__(items)
+        self.hints = dict(hints or {})
+
+
 def _save_fig_manifest(path: str, key: dict | None, figs: list) -> None:
     """记下「这份课件导出了哪些图」，下次同一份课件可直接复用（写失败不影响生成）。"""
     if not key:
         return
     try:
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"key": key, "figs": [[a, int(b)] for a, b in figs]}, f, ensure_ascii=False)
+            hints = getattr(figs, "hints", {}) or {}
+            json.dump({"key": key, "figs": [[a, int(b)] for a, b in figs], "hints": hints},
+                      f, ensure_ascii=False)
     except Exception:  # noqa: BLE001
         pass
 
@@ -480,7 +662,7 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
     cache_key = None
     try:
         st = os.stat(pdf)
-        cache_key = {"size": st.st_size, "mtime_ns": st.st_mtime_ns,
+        cache_key = {"v": FIG_CACHE_V, "size": st.st_size, "mtime_ns": st.st_mtime_ns,
                      "pages": [int(x) for x in fig_pages], "skip": [int(x) for x in fig_skip]}
         cached = json.load(open(man, encoding="utf-8"))
         if cached.get("key") == cache_key:
@@ -491,13 +673,13 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
                 n = max(1, int(cap))
                 emit("[图] 复用上次导出的 %d 张课件页图（课件没变，不重导；名额 %d）"
                      % (min(len(figs), n), n))
-                return figs[:n]
+                return FigList(figs[:n], cached.get("hints") or {})
     except Exception:  # noqa: BLE001
         pass
     # 清掉上一轮导出的页图：换课件重导时旧图会混进清单（gen/ 是生成物，删了可重导）
     stale = 0
     for fn in os.listdir(out_root):
-        if re.match(r"^p\d{3}\.(png|jpg|jpeg|webp)$", fn, re.I):
+        if re.match(r"^p\d{3}(_\d+)?\.(png|jpg|jpeg|webp)$", fn, re.I):
             try:
                 os.remove(os.path.join(out_root, fn))
                 stale += 1
@@ -511,7 +693,7 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
     try:
         with pymupdf.open(pdf) as doc:
             total = len(doc)
-            cands, dup, imgs_of = [], {}, {}
+            cands, dup, imgs_of, panels_of = [], {}, {}, {}
             for i, page in enumerate(doc, 1):
                 try:
                     infos = page.get_image_info(xrefs=True)
@@ -534,10 +716,37 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
                     if area >= FIG_MIN_AREA and px >= FIG_MIN_PX:
                         dup[h] = dup.get(h, 0) + 1
                 imgs_of[i] = imgs
+                panels = _grid_panels(page, infos)
+                if panels:
+                    panels_of[i] = panels
                 cands.append((i, len((page.get_text("text") or "").strip()), _page_head(page), imgs))
 
             scored = []
+            panel_cells = {}           # 页号 → [(格号, Rect, 这一格的文字)]，导出与提示都靠它
             for i, chars, head, imgs in cands:
+                if i in panels_of:
+                    # 拼版页：名额按「页」算，但图按「张」出。这一页有没有值得看的幻灯片，
+                    # 用量完之后各格最高分来判断；纯文字幻灯片保底 1.0（它本身就是原件的一页）。
+                    pr = doc[i - 1].rect
+                    page_area = (pr.width * pr.height) or 1.0
+                    cells, best = [], 0.0
+                    for k, rect in panels_of[i]:
+                        t = _panel_text(doc[i - 1], rect)
+                        if not t:
+                            continue        # 空白幻灯片（页面上什么都没写）
+                        cells.append((k, rect, t))
+                        cell_area = max(1.0, (rect[2] - rect[0]) * (rect[3] - rect[1]))
+                        pf = page_area / cell_area
+                        pins = [(im[0] * pf, im[1], im[2], im[3]) for im in imgs
+                                if rect[0] <= (im[3][0] + im[3][2]) / 2 <= rect[2]
+                                and rect[1] <= (im[3][1] + im[3][3]) / 2 <= rect[3]]
+                        preal, pbig = _real_area(pins, dup)
+                        best = max(best, _fig_score(len(t), preal, pbig, t.split("\n")[0][:60]))
+                    if cells:
+                        panel_cells[i] = cells
+                        scored.append((i, round(max(1.0, best), 3)))
+                        continue
+                    # 认出网格但每一格都没有文字（例如一页四个大图标）：退回整页口径，别把这一页丢掉
                 real, big = _real_area(imgs, dup)
                 if real <= 0:
                     continue            # 只有模板徽标 / 缩略图：这页不给名额（正文照旧生成）
@@ -569,8 +778,8 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
                 # 注意：这里必须把整页兜底导出的清单返回出去（HEAD 版本就是这样）。
                 #   2026-11-23 我重写这个函数时只写了 return []，结果纯文字课件「导了 6 页却说
                 #   没有可用页图」，提示词里一张图都没有——由 check-draft-chunks 第 1 项抓出来。
-                _save_fig_manifest(man, cache_key, out)
-                return out
+                _save_fig_manifest(man, cache_key, FigList(out))
+                return FigList(out)
 
             keep = [p for p in forced if p not in skipped][:cap]
             for i, _s in scored:
@@ -582,8 +791,24 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
             keep = sorted(set(keep))[:cap]
             if not keep:
                 emit("[图] 一页可用的课件图都没有（真图全被 FIG_SKIP 排除，或都是模板徽标）→ 这一讲不带原件图")
+            hints, panel_n = {}, 0
             for i in keep:
                 page = doc[i - 1]
+                cells = panel_cells.get(i)
+                if cells:
+                    # 拼版页：一格一张幻灯片，整页不再贴（用户 2026-12-09「不会筛选就直接粘贴上去」）
+                    for k, rect, t in cells:
+                        if len(out) >= cap:
+                            break
+                        name = _save_panel_png(page, out_root, i, k, rect)
+                        if not name:
+                            failed.append(i)
+                            continue
+                        rel = "gen/%s/%s" % (no, name)
+                        out.append((rel, i))
+                        hints[rel] = re.sub(r"\s+", " ", t.split("\n")[0]).strip()[:40]
+                        panel_n += 1
+                    continue
                 name = _save_page_png(page, out_root, i, _crop_rect(page, imgs_of.get(i, []), dup))
                 if name:
                     out.append(("gen/%s/%s" % (no, name), i))
@@ -594,19 +819,25 @@ def extract_figures(pdf: str, course: str, no: str, emit=print,
         return []
 
     if out:
-        emit("[图] 课件共 %d 页：%d 页有图片对象 → 其中 %d 页是真图 → 按重要性取 %d 张%s → %s"
+        emit("[图] 课件共 %d 页：%d 页有图片对象 → 其中 %d 页有可用图 → 按重要性取 %d 张%s → %s"
              % (total, len(cands), len(scored), len(out),
                 "（另有 %d 页导出失败：%s）" % (len(failed), "、".join("p.%d" % p for p in failed[:5]))
                 if failed else "", out_root))
+    if panel_n:
+        emit("[图] 其中 %d 张来自「讲义拼版页」：按格切成单张幻灯片（pNNN_k.png），不再整页贴拼版"
+             % panel_n)
     dropped = [(i, score_of.get(i)) for i, _s in scored if i not in set(keep) and i not in skipped]
     if dropped:
         head = "、".join("p.%d(分 %.1f)" % (i, s) for i, s in dropped[:8])
-        emit("[图] 名额 %d 张不够：另有 %d 页真图没进讲义 —— %s%s（要指定就写 FIG_PAGES / FIG_SKIP）"
-             % (cap, len(dropped), head, " 等" if len(dropped) > 8 else ""))
+        lost_cells = sum(len(panel_cells.get(i) or []) for i, _s in dropped)
+        emit("[图] 名额 %d 张不够：另有 %d 页%s没进讲义 —— %s%s（要指定就写 FIG_PAGES / FIG_SKIP）"
+             % (cap, len(dropped),
+                "（共 %d 张幻灯片）" % lost_cells if lost_cells else "真图",
+                head, " 等" if len(dropped) > 8 else ""))
     if forced or skipped:
         emit("[图] 手写指定覆盖：FIG_PAGES=%r FIG_SKIP=%r" % (list(forced), sorted(skipped)))
-    _save_fig_manifest(man, cache_key, out)
-    return out
+    _save_fig_manifest(man, cache_key, FigList(out, hints))
+    return FigList(out, hints)
 
 
 def _fig_help(figs: list, lang: str, per_section: int = 1) -> str:
@@ -619,16 +850,33 @@ def _fig_help(figs: list, lang: str, per_section: int = 1) -> str:
     if not figs:
         return ""
     n = max(1, int(per_section or 1))
-    rows = "\n".join("p.%d → %s" % (pg, rel) for rel, pg in figs)
+    hints = getattr(figs, "hints", {}) or {}
+
+    def _row(rel, pg):
+        m = re.search(r"p\d{3}_(\d+)\.png$", rel)
+        tag = ("p.%d 第%s张" % (pg, m.group(1))) if m else ("p.%d" % pg)
+        h = (hints.get(rel) or "").strip()
+        return "%s → %s%s" % (tag, rel, ("　｜这一张是：" + h) if h else "")
+
+    rows = "\n".join(_row(rel, pg) for rel, pg in figs)
     if lang == "en":
         return ("\n\nExported source-slide images for this lecture (use fig blocks; copy the path EXACTLY, "
-                "do not rename it or add a prefix):\n" + rows +
-                "\n\nFor EVERY content section (except §0) add %d fig block(s) at the end of body, in page order:\n" % n +
-                '["fig", "<exact path from the list above>", "what the slide shows（课件 p.N）"]\n'
-                'Never just write "see the figure" in prose without a fig block.')
-    return ("\n\n本讲导出的课件页图（fig 块只能引用这些路径，原样照抄，不要改名或加前缀）：\n" + rows +
-            "\n\n每个内容节（§0 导读除外）在正文末尾放 %d 个 fig 块，按课件页顺序取图：\n" % n +
-            '["fig", "<上面清单里的原路径>", "这张图画的是什么（课件 p.N）"]\n'
+                "do not rename it or add a prefix). When one page is a multi-slide handout sheet, each slide is "
+                "exported separately and labelled 「p.N 第k张」= slide k on page N:\n" + rows +
+                "\n\nFor EVERY content section (except §0) add up to %d fig block(s) at the end of body:\n" % n +
+                '["fig", "<exact path from the list above>", "what this slide shows + what to look at（课件 p.N）"]\n'
+                "Pick the slide whose text matches THIS section — not the first row of the list, and never a whole "
+                "multi-slide sheet. If no exported slide matches the section, add no fig block instead of a wrong one.\n"
+                "Never just write \"see the figure\" in prose without a fig block.")
+    return ("\n\n本讲导出的课件页图（fig 块只能引用这些路径，原样照抄，不要改名或加前缀）。\n"
+            "如果一页是「讲义拼版」（一页并排好几张幻灯片），这里已按张切开，标「p.N 第k张」＝第 N 页上的第 k 张"
+            "（上→下、左→右编号）：\n" + rows +
+            "\n\n每个内容节（§0 导读除外）在正文末尾放 %d 个 fig 块：\n" % n +
+            '["fig", "<上面清单里的原路径>", "这一张画的是什么 + 看图时该看哪里（课件 p.N）"]\n'
+            "取图规矩：选「那张的内容与本节讲的东西对得上」的一张，不要按清单顺序顺次拿，也不要拿整页拼版；"
+            "同一页有六张时，六张是六张不同的幻灯片，图注要写这一张的标题与看点。\n"
+            "清单只列到上面最后一行；清单里没有的页 / 第 k 张就是没导出，不要写它们的 fig 块。\n"
+            "清单里没有与本节对得上的图，就不放 fig 块——宁可少一张，也不要放一张对不上的。\n"
             "不要只在正文里写「见图」而不用 fig 块。")
 
 
@@ -696,6 +944,28 @@ def _json_of(txt: str) -> dict:
     raise ValueError("模型输出不是合法 JSON（%d 字符）" % len(body or ""))
 
 
+# 2026-12-09 用户：「说话太模板化了……全部都是 是什么： 为什么需要： 怎么用： 易错点： 与前后节的联系」。
+#   实测一份 12 节的讲义里，「是什么：」开头 11 段、「易错点：」11 段、「怎么用：」9 段——提示词劝不住。
+#   这一条是确定性的兜底：只认这张固定表里的标签，把「是什么：X」削成「X」（中文削掉标签仍然通顺），
+#   不碰「注意：」「结论：」「前提：」这类真内容。
+_TEMPLATE_LABEL = re.compile(
+    r"^\s*(?:<(?:b|em|strong)>\s*)?"
+    r"(?:是什么|什么是|为什么需要|为什么用它|为什么重要|为什么|怎么用|怎么做|"
+    r"易错点|容易错在哪|与前后节的联系|与前后节联系|前后节的联系|前后联系|"
+    r"概念展开|关键细节)\s*[：:]\s*(?:</(?:b|em|strong)>\s*)?")
+
+
+def _detemplate_text(s: str) -> str:
+    """去掉段首的「是什么：」这类模板标签；削不出内容就原样返回（不删段落）。"""
+    t = str(s or "")
+    for _ in range(3):          # 「<b>是什么：</b>」这种套标签的可能要削两轮
+        t2 = _TEMPLATE_LABEL.sub("", t, count=1)
+        if t2 == t:
+            break
+        t = t2.strip()
+    return t if t.strip() else str(s or "")
+
+
 def _norm(data: dict) -> dict:
     """把模型输出规范成引擎能渲染的形状；不删内容，只修块形状与缺省键。"""
     if not isinstance(data, dict):
@@ -751,7 +1021,10 @@ def _norm(data: dict) -> dict:
             elif kind in ("p", "h3", "eq"):
                 if len(b) < 2:
                     continue
-                b = [kind, str(b[1])]
+                txt = str(b[1])
+                if kind == "p":
+                    txt = _detemplate_text(txt)
+                b = [kind, txt]
             elif kind == "code":
                 if len(b) < 3:
                     continue
@@ -760,11 +1033,33 @@ def _norm(data: dict) -> dict:
                 if len(b) < 3:
                     continue
                 b = ["note", str(b[1]), str(b[2])]
+            elif kind == "table_sym":
+                # 公式后面那张「逐符号解释表」（内容门硬要求：eq 后 600 字符内必须有 table.sym）。
+                # 模型可能给 [表头文字...] 也可能给 [[宽度, 表头]...]，两种都收。
+                if len(b) < 3:
+                    continue
+                heads = list(b[1] or [])
+                wid = "%d%%" % max(10, 100 // max(1, len(heads)))
+                head = []
+                for h in heads:
+                    if isinstance(h, (list, tuple)) and len(h) >= 2:
+                        head.append((str(h[0]), str(h[1])))
+                    else:
+                        head.append((wid, str(h)))
+                rows = []
+                for r in (b[2] or []):
+                    r = list(r) if isinstance(r, (list, tuple)) else [r]
+                    if len(r) < len(head):
+                        r += [""] * (len(head) - len(r))
+                    rows.append([str(x) for x in r[:len(head)]])
+                if not head or not rows:
+                    continue
+                b = ["table_sym", head, rows]
             else:
                 continue
             body.append(b)
         s["body"] = body
-        s["lec"] = str(s.get("lec") or "").strip() or "本节按课件顺序讲要点。"
+        s["lec"] = _detemplate_text(str(s.get("lec") or "").strip()) or "本节按课件顺序讲要点。"
     data["sections"] = [s for s in secs if isinstance(s, dict) and s.get("body")]
     if not data["sections"]:
         raise ValueError("规范化后没有可用正文块")
