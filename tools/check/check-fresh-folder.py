@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""干净环境冒烟：把发布包解到临时目录 + 空 PLUMA_HOME，当「别人的电脑」跑接口冒烟。
+r"""干净环境冒烟：把发布包解到临时目录 + 空 PLUMA_HOME，当「别人的电脑」跑接口冒烟。
 
 为什么要有（用户 2026-12-13）：
   「以后都是为另外一台电脑为基准 不要以我电脑能跑就行 我这软件要推广给别人的
@@ -83,9 +83,8 @@ def one_run(zip_path: str, idx: int, keep: bool) -> tuple:
     want = zip_version(zip_path)
     port = free_port()
     base = "http://127.0.0.1:%d" % port
-    env = dict(os.environ, PLUMA_HOME=home, PLUMA_DATA=lib,
-               PLUMA_NO_IMPORT="1", PLUMA_FEED_URLS="http://127.0.0.1:1/none.json",
-               PLUMA_UPDATE_URL="http://127.0.0.1:1/none.json")
+    # 只隔离「本机残留」：home 空、库指临时目录。更新清单走真实网络（连不上算跳过，不算通过）。
+    env = dict(os.environ, PLUMA_HOME=home, PLUMA_DATA=lib, PLUMA_NO_IMPORT="1")
     log = open(os.path.join(tmp, "server.log"), "wb")
     p = subprocess.Popen([sys.executable, "-X", "utf8", os.path.join(app, "ui", "server.py"),
                           "--no-window", "--no-browser", "--port", str(port)],
@@ -98,8 +97,9 @@ def one_run(zip_path: str, idx: int, keep: bool) -> tuple:
         ok1 = (b.get("ok") and b.get("version") == want and len(b.get("courses") or []) >= 1
                and b.get("configured") is False)
         print(("  [绿] " if ok1 else "  [红] ") +
-              "第 %d 次·启动与全新状态：version=%s（包 %s）· 课程 %d 门 · 未配置钥匙=%s"
-              % (idx, b.get("version"), want, len(b.get("courses") or []), b.get("configured")))
+              "第 %d 次·启动与全新状态：version=%s（包 %s）· 课程 %d 门 · 钥匙=%s"
+              % (idx, b.get("version"), want, len(b.get("courses") or []),
+                 "已配（不该有）" if b.get("configured") else "未配"))
         red += 0 if ok1 else 1
 
         code = (b.get("default") or (b.get("courses") or [{}])[0].get("code") or "DEMO")
